@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Smartphone,
   UploadCloud,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -26,16 +27,43 @@ export default function Sidebar({
   const { isInstalled, installing, platform, triggerInstall } = usePwaInstall();
   const [guideOpen, setGuideOpen] = useState(false);
 
-  const navItems = [
+  const productionItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
     { id: 'upload', label: 'Input & Upload', icon: UploadCloud },
     { id: 'reports', label: 'Laporan', icon: BarChart3 },
+  ];
+
+  const attendanceItems = [
+    { id: 'attendance', label: 'Absensi', icon: UserCheck },
+  ];
+
+  const systemItems = [
     { id: 'settings', label: 'Pengaturan', icon: Settings },
   ];
 
   const handleSelect = (id) => {
     onSelectTab(id);
     onCloseMobile?.();
+  };
+
+  const renderNavButton = (item) => {
+    const Icon = item.icon;
+    const isActive = activeTab === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => handleSelect(item.id)}
+        className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+          isActive
+            ? 'bg-gradient-to-r from-[#3B6CF5] to-[#2F5BE0] text-white shadow-lg shadow-blue-900/40'
+            : 'text-slate-300 hover:bg-white/8 hover:text-white'
+        }`}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        <span>{item.label}</span>
+      </button>
+    );
   };
 
   const handleInstallClick = async () => {
@@ -75,64 +103,70 @@ export default function Sidebar({
           </p>
         </div>
 
-        {/* Navigation Links */}
-        <nav className="space-y-1.5 px-3.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
-                  isActive
-                    ? 'bg-gradient-to-r from-[#3B6CF5] to-[#2F5BE0] text-white shadow-lg shadow-blue-900/40'
-                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+        {/* Grouped Navigation Links */}
+        <nav className="space-y-4 px-3.5">
+          {/* Group 1: PRODUKSI */}
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
+              Produksi
+            </p>
+            <div className="space-y-1">{productionItems.map(renderNavButton)}</div>
+          </div>
 
-          {/* Install Shortcut to Home Screen (PWA) — right below Pengaturan; auto-hides when installed */}
-          {!isInstalled && (
-            <button
-              type="button"
-              disabled={installing}
-              onClick={handleInstallClick}
-              title="Pasang pintasan USG Cutting di layar utama HP / PC"
-              className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-3.5 py-2.5 text-left text-xs font-semibold text-emerald-200 transition-all hover:border-emerald-400/45 hover:bg-emerald-500/22 hover:text-white disabled:opacity-60"
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <PlusCircle className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span className="truncate">
-                  {installing ? 'Memasang...' : 'Pasang Aplikasi'}
-                </span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-emerald-300">
-                Instal
-                <ChevronRight className="h-3.5 w-3.5" />
-              </span>
-            </button>
-          )}
+          {/* Group 2: KEHADIRAN */}
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
+              Kehadiran
+            </p>
+            <div className="space-y-1">{attendanceItems.map(renderNavButton)}</div>
+          </div>
 
-          {/* Logout Action: shown ONLY while logged in; disappears automatically after logout */}
-          {user && (
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                onCloseMobile?.();
-              }}
-              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition-all hover:bg-rose-500/15 hover:text-rose-200"
-            >
-              <LogOut className="h-4 w-4 shrink-0" />
-              <span>Keluar</span>
-            </button>
-          )}
+          {/* Group 3: SISTEM */}
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
+              Sistem
+            </p>
+            <div className="space-y-1.5">
+              {systemItems.map(renderNavButton)}
+
+              {/* Install Shortcut to Home Screen (PWA) — inside Sistem; auto-hides when installed */}
+              {!isInstalled && (
+                <button
+                  type="button"
+                  disabled={installing}
+                  onClick={handleInstallClick}
+                  title="Pasang pintasan USG Cutting di layar utama HP / PC"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-3.5 py-2.5 text-left text-xs font-semibold text-emerald-200 transition-all hover:border-emerald-400/45 hover:bg-emerald-500/22 hover:text-white disabled:opacity-60"
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <PlusCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span className="truncate">
+                      {installing ? 'Memasang...' : 'Pasang Aplikasi'}
+                    </span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-emerald-300">
+                    Instal
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              )}
+
+              {/* Logout Action: shown ONLY while logged in; disappears automatically after logout */}
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    onCloseMobile?.();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-300 transition-all hover:bg-rose-500/15 hover:text-rose-200"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>Keluar</span>
+                </button>
+              )}
+            </div>
+          </div>
         </nav>
 
         {/* Active Session Pill */}

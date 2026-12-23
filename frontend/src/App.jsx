@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Maximize2, Menu, Minimize2, Moon, Sun, User as UserIcon } from 'lucide-react';
 import api from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import AttendanceView from './components/AttendanceView';
 import DashboardView from './components/DashboardView';
 import LoginModal from './components/LoginModal';
 import PlanCutView from './components/PlanCutView';
@@ -191,6 +192,10 @@ function AppShell() {
     reports: {
       title: 'Laporan Produksi',
       subtitle: 'Rekap per Style, No. LOT, Panel & Catatan — Cutting Dress 2',
+    },
+    attendance: {
+      title: 'Absensi Karyawan',
+      subtitle: 'Pencatatan & Rekap Kehadiran — Cutting Dress 2',
     },
     settings:
       user && user.role !== 'admin'
@@ -416,6 +421,10 @@ function AppShell() {
             initialSectionId={reportSectionFilter}
             onDataMutated={fetchDashboard}
           />
+        )}
+
+        {activeTab === 'attendance' && (
+          <AttendanceView onBackToDashboard={() => setActiveTab('dashboard')} />
         )}
 
         {activeTab === 'settings' && (
