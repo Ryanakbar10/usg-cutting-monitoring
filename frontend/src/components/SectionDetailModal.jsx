@@ -419,7 +419,7 @@ export default function SectionDetailModal({
           </div>
 
           {/* Status Plan Cut Harian (Belum Dikerjakan / Running / Selesai) — mengikuti tanggal Dashboard */}
-          <div className="rounded-xl border border-amber-200/80 bg-white">
+          <div className="overflow-hidden rounded-xl border border-amber-200/80 bg-white">
             <div className="space-y-2.5 border-b border-slate-100 bg-amber-50/50 p-3.5">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -444,12 +444,12 @@ export default function SectionDetailModal({
                       </>
                     )}
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Plan Hari Ini tgl <strong>{formatDateID(selectedDate)}</strong>
+                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    Plan Hari Ini tgl <strong className="text-slate-800 dark:text-slate-100">{formatDateID(selectedDate)}</strong>
                     {pendingInfo?.carry_over_count > 0
                       ? ` (+ ${pendingInfo.carry_over_count} lanjutan belum selesai dari hari sebelumnya)`
                       : ''}{' '}
-                    — otomatis berubah ke <strong>Running</strong> setelah dikerjakan.
+                    — otomatis berubah ke <strong className="text-slate-800 dark:text-slate-100">Running</strong> setelah dikerjakan.
                   </p>
                 </div>
 
@@ -509,11 +509,11 @@ export default function SectionDetailModal({
             </div>
 
             {loadingPending ? (
-              <p className="px-4 py-6 text-center text-xs text-slate-400">
+              <p className="px-4 py-6 text-center text-xs text-slate-400 dark:text-slate-300">
                 Memeriksa daftar Plan Hari Ini...
               </p>
             ) : !pendingInfo || pendingInfo.total_plan_styles === 0 ? (
-              <p className="px-4 py-5 text-center text-xs text-slate-500">
+              <p className="px-4 py-5 text-center text-xs text-slate-500 dark:text-slate-300">
                 {sectionCard.code === 'fuse' || sectionCard.code === 'repinning'
                   ? `Tidak ada style Plan Hari Ini yang membutuhkan proses ${sectionCard.name} pada ${formatDateID(selectedDate)}.`
                   : `Belum ada Plan Cut (Plan Hari Ini) pada tanggal ${formatDateID(selectedDate)}.`}

@@ -55,8 +55,15 @@ html.dark .bg-slate-50\/50 {
 }
 
 html.dark .bg-slate-100,
-html.dark .bg-slate-100\/80 {
+html.dark .bg-slate-100\/80,
+html.dark .bg-slate-100\/90 {
   background-color: #1e2b47 !important;
+}
+
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/80,
+html.dark .bg-slate-200\/70 {
+  background-color: #253454 !important;
 }
 
 html.dark .hover\:bg-slate-50:hover,
@@ -87,11 +94,19 @@ html.dark .hover\:text-slate-700:hover {
 
 /* Translucent status & callout backgrounds */
 html.dark .bg-blue-50,
+html.dark .bg-blue-50\/90,
+html.dark .bg-blue-50\/80,
 html.dark .bg-blue-50\/70,
 html.dark .bg-blue-50\/60,
 html.dark .bg-blue-50\/50,
+html.dark .bg-blue-50\/40,
+html.dark .bg-blue-50\/35,
 html.dark .bg-blue-100 {
   background-color: rgba(59, 130, 246, 0.16) !important;
+}
+
+html.dark .hover\:bg-blue-50\/60:hover {
+  background-color: rgba(59, 130, 246, 0.24) !important;
 }
 
 html.dark .bg-indigo-50,
@@ -103,18 +118,26 @@ html.dark .bg-emerald-50,
 html.dark .bg-emerald-50\/60,
 html.dark .bg-emerald-50\/50,
 html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/35,
+html.dark .bg-emerald-50\/30,
 html.dark .bg-emerald-100,
 html.dark .bg-green-50,
 html.dark .bg-green-50\/60 {
   background-color: rgba(16, 185, 129, 0.15) !important;
 }
 
+html.dark .hover\:bg-emerald-50:hover,
+html.dark .hover\:bg-emerald-50\/50:hover {
+  background-color: rgba(16, 185, 129, 0.24) !important;
+}
+
 html.dark .bg-amber-50,
 html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/50,
 html.dark .bg-amber-100,
 html.dark .bg-orange-50,
 html.dark .bg-orange-100 {
-  background-color: rgba(245, 158, 11, 0.16) !important;
+  background-color: rgba(245, 158, 11, 0.14) !important;
 }
 
 html.dark .bg-rose-50,
@@ -147,16 +170,33 @@ html.dark .border-blue-200 {
   border-color: rgba(59, 130, 246, 0.32) !important;
 }
 
-html.dark .border-emerald-200 {
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/80 {
   border-color: rgba(16, 185, 129, 0.32) !important;
 }
 
-html.dark .border-amber-200 {
-  border-color: rgba(245, 158, 11, 0.32) !important;
+html.dark .border-amber-200,
+html.dark .border-amber-200\/80 {
+  border-color: rgba(245, 158, 11, 0.34) !important;
 }
 
 html.dark .border-rose-200 {
   border-color: rgba(244, 63, 94, 0.32) !important;
+}
+
+/* Ring colors for pill buttons in Night Mode */
+html.dark .ring-slate-200 {
+  --tw-ring-color: #334155 !important;
+}
+
+html.dark .ring-blue-100,
+html.dark .ring-blue-200 {
+  --tw-ring-color: rgba(59, 130, 246, 0.4) !important;
+}
+
+html.dark .ring-emerald-100,
+html.dark .ring-emerald-200 {
+  --tw-ring-color: rgba(16, 185, 129, 0.4) !important;
 }
 
 /* Primary & Secondary Typography */
@@ -208,7 +248,8 @@ html.dark .text-emerald-600 {
 
 html.dark .text-amber-900,
 html.dark .text-amber-800,
-html.dark .text-amber-700 {
+html.dark .text-amber-700,
+html.dark .text-amber-600 {
   color: #fbbf24 !important;
 }
 
