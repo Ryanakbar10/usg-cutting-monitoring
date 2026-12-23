@@ -1,0 +1,26 @@
+{
+  "name": "USG Cutting Monitoring — Dress 2",
+  "short_name": "USG Cutting",
+  "description": "Sistem Monitoring Produksi Cutting Dress 2 — PT Ungaran Sari Garments",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#192344",
+  "theme_color": "#192344",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

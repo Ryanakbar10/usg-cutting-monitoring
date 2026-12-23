@@ -1,13 +1,20 @@
+import { useState } from 'react';
 import {
   BarChart3,
+  ChevronRight,
   LayoutGrid,
   LogOut,
+  MonitorDown,
+  PlusCircle,
   Settings,
+  Share,
   ShieldCheck,
+  Smartphone,
   UploadCloud,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 export default function Sidebar({
   activeTab,
@@ -16,6 +23,8 @@ export default function Sidebar({
   onCloseMobile,
 }) {
   const { user, logout } = useAuth();
+  const { isInstalled, installing, platform, triggerInstall } = usePwaInstall();
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
@@ -27,6 +36,16 @@ export default function Sidebar({
   const handleSelect = (id) => {
     onSelectTab(id);
     onCloseMobile?.();
+  };
+
+  const handleInstallClick = async () => {
+    const res = await triggerInstall();
+    if (res.outcome === 'manual_guide') {
+      onCloseMobile?.();
+      setGuideOpen(true);
+    } else if (res.outcome === 'accepted') {
+      onCloseMobile?.();
+    }
   };
 
   const sidebarContent = (
@@ -77,6 +96,28 @@ export default function Sidebar({
               </button>
             );
           })}
+
+          {/* Install Shortcut to Home Screen (PWA) — right below Pengaturan; auto-hides when installed */}
+          {!isInstalled && (
+            <button
+              type="button"
+              disabled={installing}
+              onClick={handleInstallClick}
+              title="Pasang pintasan USG Cutting di layar utama HP / PC"
+              className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-3.5 py-2.5 text-left text-xs font-semibold text-emerald-200 transition-all hover:border-emerald-400/45 hover:bg-emerald-500/22 hover:text-white disabled:opacity-60"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <PlusCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span className="truncate">
+                  {installing ? 'Memasang...' : 'Pasang Aplikasi'}
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-emerald-300">
+                Instal
+                <ChevronRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          )}
 
           {/* Logout Action: shown ONLY while logged in; disappears automatically after logout */}
           {user && (
@@ -155,6 +196,115 @@ export default function Sidebar({
           {sidebarContent}
         </div>
       </div>
+
+      {/* Fallback Manual Install Guide Modal (iOS Safari / browsers without instant prompt) */}
+      {guideOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          onClick={() => setGuideOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 bg-[#192344] px-5 py-4 text-white">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/icon-192.png"
+                  alt="USG Cutting"
+                  className="h-10 w-10 rounded-xl border border-white/15 shadow-xs"
+                />
+                <div>
+                  <h3 className="text-sm font-bold">Pasang Aplikasi di Layar Utama</h3>
+                  <p className="text-[11px] text-slate-300">USG Cutting Monitoring — Dress 2</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                aria-label="Tutup panduan"
+                className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5 p-5 text-xs text-slate-600">
+              {platform === 'ios' ? (
+                <>
+                  <p className="flex items-center gap-2 font-semibold text-slate-800">
+                    <Smartphone className="h-4 w-4 text-blue-600" />
+                    Cara pasang di iPhone / iPad (Safari):
+                  </p>
+                  <ol className="list-decimal space-y-2 pl-5 leading-relaxed">
+                    <li>
+                      Ketuk ikon <strong>Bagikan (Share)</strong>{' '}
+                      <Share className="mx-0.5 inline h-3.5 w-3.5 text-blue-600" /> di bagian bawah
+                      layar Safari.
+                    </li>
+                    <li>
+                      Geser ke bawah lalu pilih <strong>&ldquo;Tambah ke Layar Utama&rdquo;</strong>{' '}
+                      (<em>Add to Home Screen</em>).
+                    </li>
+                    <li>
+                      Ketuk <strong>Tambah (Add)</strong> di pojok kanan atas — ikon{' '}
+                      <strong>USG Cutting</strong> langsung muncul di layar utama!
+                    </li>
+                  </ol>
+                </>
+              ) : platform === 'android' ? (
+                <>
+                  <p className="flex items-center gap-2 font-semibold text-slate-800">
+                    <Smartphone className="h-4 w-4 text-emerald-600" />
+                    Cara pasang di HP Android (Chrome / Edge):
+                  </p>
+                  <ol className="list-decimal space-y-2 pl-5 leading-relaxed">
+                    <li>
+                      Ketuk ikon <strong>menu titik tiga (⋮)</strong> di pojok kanan atas browser.
+                    </li>
+                    <li>
+                      Pilih <strong>&ldquo;Tambahkan ke layar utama&rdquo;</strong> atau{' '}
+                      <strong>&ldquo;Instal aplikasi&rdquo;</strong>.
+                    </li>
+                    <li>
+                      Ketuk <strong>Instal</strong> — pintasan <strong>USG Cutting</strong> langsung
+                      terpasang di layar utama HP.
+                    </li>
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <p className="flex items-center gap-2 font-semibold text-slate-800">
+                    <MonitorDown className="h-4 w-4 text-blue-600" />
+                    Cara pasang di Laptop / PC (Chrome / Edge):
+                  </p>
+                  <ol className="list-decimal space-y-2 pl-5 leading-relaxed">
+                    <li>
+                      Klik ikon <strong>Instal Aplikasi</strong> di ujung kanan kolom alamat (URL
+                      bar) browser, atau klik menu <strong>⋮</strong> →{' '}
+                      <strong>Cast, save, and share</strong> → <strong>Install page as app</strong>.
+                    </li>
+                    <li>
+                      Klik <strong>Install</strong> — pintasan <strong>USG Cutting</strong> akan
+                      muncul di Desktop &amp; Start Menu seperti aplikasi biasa.
+                    </li>
+                  </ol>
+                </>
+              )}
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen(false)}
+                  className="rounded-xl bg-[#2F5BE0] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  Mengerti
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
