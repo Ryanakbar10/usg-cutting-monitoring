@@ -10,9 +10,17 @@ return new class extends Migration
     {
         Schema::table('production_logs', function (Blueprint $table) {
             $table->string('size', 100)->nullable()->change();
-            $table->unsignedInteger('layer')->nullable()->after('qty_pcs');
-            $table->string('ratio', 100)->nullable()->after('layer');
         });
+        if (! Schema::hasColumn('production_logs', 'layer')) {
+            Schema::table('production_logs', function (Blueprint $table) {
+                $table->unsignedInteger('layer')->nullable()->after('qty_pcs');
+            });
+        }
+        if (! Schema::hasColumn('production_logs', 'ratio')) {
+            Schema::table('production_logs', function (Blueprint $table) {
+                $table->string('ratio', 100)->nullable()->after('layer');
+            });
+        }
     }
 
     public function down(): void

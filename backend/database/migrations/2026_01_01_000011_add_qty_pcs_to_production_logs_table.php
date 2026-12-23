@@ -8,9 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('production_logs', function (Blueprint $table) {
-            $table->decimal('qty_pcs', 12, 2)->nullable()->after('qty_actual');
-        });
+        if (! Schema::hasColumn('production_logs', 'qty_pcs')) {
+            Schema::table('production_logs', function (Blueprint $table) {
+                $table->decimal('qty_pcs', 12, 2)->nullable()->after('qty_actual');
+            });
+        }
     }
 
     public function down(): void

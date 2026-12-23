@@ -8,9 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('password_lookup', 64)->nullable()->index()->after('password');
-        });
+        if (! Schema::hasColumn('users', 'password_lookup')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->string('password_lookup', 64)->nullable()->index()->after('password');
+            });
+        }
     }
 
     public function down(): void
