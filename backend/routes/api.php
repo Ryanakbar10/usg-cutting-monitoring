@@ -10,11 +10,32 @@ use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TargetController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
-// One-time safe database setup endpoint for serverless deploy (idempotent: runs migrations + seeds only if empty)
+// One-time safe database setup endpoint for serverless deploy (idempotent & timeout-resilient)
 Route::get('/setup', function () {
     try {
+        // Recover cleanly if a previous serverless invocation timed out right after CREATE TABLE
+        if (Schema::hasTable('migrations')) {
+            $tableToMigration = [
+                'sections' => '2026_01_01_000001_create_sections_table',
+                'shifts' => '2026_01_01_000003_create_shifts_table',
+                'cutting_orders' => '2026_01_01_000004_create_cutting_orders_table',
+                'daily_targets' => '2026_01_01_000005_create_daily_targets_table',
+                'upload_batches' => '2026_01_01_000006_create_upload_batches_table',
+                'production_logs' => '2026_01_01_000007_create_production_logs_table',
+                'cut_plans' => '2026_01_01_000009_create_cut_plans_table',
+                'personal_access_tokens' => '2026_12_19_020518_create_personal_access_tokens_table',
+            ];
+            foreach ($tableToMigration as $table => $migration) {
+                if (Schema::hasTable($table) && DB::table('migrations')->where('migration', $migration)->doesntExist()) {
+                    DB::table('migrations')->insert(['migration' => $migration, 'batch' => 1]);
+                }
+            }
+        }
+
         Artisan::call('migrate', ['--force' => true]);
         $seeded = false;
         if (\App\Models\User::count() === 0) {
