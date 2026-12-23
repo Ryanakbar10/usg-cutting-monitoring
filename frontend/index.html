@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Production Dashboard — Ungaran Sari Garments</title>
+    <link rel="icon" type="image/png" href="/logo-usg.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        if (localStorage.getItem('usg_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+        const savedSize = localStorage.getItem('usg_text_size');
+        if (savedSize === 'small') {
+          document.documentElement.classList.add('text-small');
+        } else if (savedSize === 'large') {
+          document.documentElement.classList.add('text-large');
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-[#F4F7FC] text-[#1E293B] antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
