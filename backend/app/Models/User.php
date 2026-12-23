@@ -63,6 +63,11 @@ class User extends Authenticatable
         return $this->role === 'leader';
     }
 
+    public function isAttendanceLeader(): bool
+    {
+        return $this->role === 'attendance_leader';
+    }
+
     /**
      * Only PPIC (Petugas WIP & Plan Cut) can manage daily Cut Plans & WIP Targets.
      */
@@ -73,10 +78,29 @@ class User extends Authenticatable
 
     /**
      * Single Petugas Input Cutting (role: leader) can input/upload/edit across all cutting sections.
-     * Admin, PPIC, and Viewer cannot modify production section logs.
+     * Admin, PPIC, Attendance Leader, and Viewer cannot modify production section logs.
      */
     public function canManageSection(int $sectionId): bool
     {
         return $this->isLeader();
+    }
+
+    /**
+     * Admin can manage attendance across all sections;
+     * Attendance Leader can manage operators & daily attendance strictly for their own section.
+     */
+    public function canManageAttendance(?int $sectionId = null): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        if ($this->isAttendanceLeader()) {
+            if ($sectionId === null) {
+                return $this->section_id !== null;
+            }
+            return (int) $this->section_id === $sectionId;
+        }
+
+        return false;
     }
 }

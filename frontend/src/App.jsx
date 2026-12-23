@@ -362,7 +362,15 @@ function AppShell() {
             {user && !isTvActive && (
               <button
                 type="button"
-                onClick={() => setActiveTab(user.role === 'admin' ? 'settings' : 'upload')}
+                onClick={() =>
+                  setActiveTab(
+                    user.role === 'admin'
+                      ? 'settings'
+                      : user.role === 'attendance_leader'
+                        ? 'attendance'
+                        : 'upload'
+                  )
+                }
                 title={user.name}
                 className="hidden h-9 max-w-[165px] items-center gap-2 rounded-full border border-slate-200/80 bg-white py-1 pr-3 pl-1 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-blue-300 lg:flex"
               >
@@ -424,7 +432,10 @@ function AppShell() {
         )}
 
         {activeTab === 'attendance' && (
-          <AttendanceView onBackToDashboard={() => setActiveTab('dashboard')} />
+          <AttendanceView
+            sections={sections}
+            onOpenLogin={() => setLoginOpen(true)}
+          />
         )}
 
         {activeTab === 'settings' && (
@@ -458,7 +469,9 @@ function AppShell() {
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
         onSuccess={(loggedUser) => {
-          if (focusedSectionId && loggedUser?.role === 'leader') {
+          if (loggedUser?.role === 'attendance_leader') {
+            setActiveTab('attendance');
+          } else if (focusedSectionId && loggedUser?.role === 'leader') {
             setActiveTab('upload');
           }
         }}

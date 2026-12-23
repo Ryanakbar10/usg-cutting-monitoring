@@ -32,10 +32,16 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:4'],
-            'role' => ['required', 'in:admin,ppic,leader,viewer'],
+            'role' => ['required', 'in:admin,ppic,leader,attendance_leader,viewer'],
             'section_id' => ['nullable', 'exists:sections,id'],
             'employee_code' => ['nullable', 'string', 'max:50'],
         ]);
+
+        if ($validated['role'] === 'attendance_leader' && empty($validated['section_id'])) {
+            return response()->json([
+                'message' => 'Pilih Section untuk akun Leader Absensi.',
+            ], 422);
+        }
 
         $lookup = User::makePasswordLookup($validated['password']);
         $passwordTaken = User::where('password_lookup', $lookup)->exists()
@@ -55,7 +61,7 @@ class UserController extends Controller
             'password' => Hash::make($validated['password']),
             'password_lookup' => $lookup,
             'role' => $validated['role'],
-            'section_id' => null,
+            'section_id' => $validated['role'] === 'attendance_leader' ? (int) $validated['section_id'] : null,
             'employee_code' => $validated['employee_code'] ?? null,
         ]);
 

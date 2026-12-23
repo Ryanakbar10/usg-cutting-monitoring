@@ -143,5 +143,58 @@ class DatabaseSeeder extends Seeder
                 'employee_code' => 'USG-CUT-01',
             ]
         );
+
+        self::seedAttendanceLeaders($sections);
+    }
+
+    /**
+     * Idempotently ensures Leader Absensi accounts exist for Spreading through Loading.
+     * Never overwrites passwords of existing accounts.
+     */
+    public static function seedAttendanceLeaders(?array $sectionsByCode = null): int
+    {
+        $sectionsByCode ??= Section::whereIn('code', [
+            'spreading',
+            'cutting',
+            'numbering',
+            'fuse',
+            'repinning',
+            'check_replace',
+            'loading',
+        ])->get()->keyBy('code')->all();
+
+        $leaders = [
+            ['code' => 'spreading', 'email' => 'leader.spreading@usg.co.id', 'name' => 'Leader Absensi Spreading', 'pin' => '4001', 'emp' => 'USG-ABS-01'],
+            ['code' => 'cutting', 'email' => 'leader.cutting@usg.co.id', 'name' => 'Leader Absensi Cutting', 'pin' => '4002', 'emp' => 'USG-ABS-02'],
+            ['code' => 'numbering', 'email' => 'leader.numbering@usg.co.id', 'name' => 'Leader Absensi Numbering', 'pin' => '4003', 'emp' => 'USG-ABS-03'],
+            ['code' => 'fuse', 'email' => 'leader.fuse@usg.co.id', 'name' => 'Leader Absensi Fuse', 'pin' => '4004', 'emp' => 'USG-ABS-04'],
+            ['code' => 'repinning', 'email' => 'leader.repinning@usg.co.id', 'name' => 'Leader Absensi Repinning', 'pin' => '4005', 'emp' => 'USG-ABS-05'],
+            ['code' => 'check_replace', 'email' => 'leader.check_replace@usg.co.id', 'name' => 'Leader Absensi Check & Replace', 'pin' => '4006', 'emp' => 'USG-ABS-06'],
+            ['code' => 'loading', 'email' => 'leader.loading@usg.co.id', 'name' => 'Leader Absensi Loading', 'pin' => '4007', 'emp' => 'USG-ABS-07'],
+        ];
+
+        $created = 0;
+        foreach ($leaders as $item) {
+            $sec = $sectionsByCode[$item['code']] ?? null;
+            if (! $sec) {
+                continue;
+            }
+            $user = User::firstOrCreate(
+                ['email' => $item['email']],
+                [
+                    'name' => $item['name'],
+                    'password' => Hash::make($item['pin']),
+                    'password_lookup' => User::makePasswordLookup($item['pin']),
+                    'role' => 'attendance_leader',
+                    'section_id' => $sec->id,
+                    'employee_code' => $item['emp'],
+                ]
+            );
+            if ($user->wasRecentlyCreated) {
+                $created++;
+            }
+        }
+
+        return $created;
     }
 }

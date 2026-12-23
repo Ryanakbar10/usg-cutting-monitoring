@@ -149,7 +149,10 @@ export default function SettingsView({
     try {
       const res = await api.post('/users', {
         ...newUser,
-        section_id: null,
+        section_id:
+          newUser.role === 'attendance_leader' && newUser.section_id
+            ? Number(newUser.section_id)
+            : null,
       });
       setMessage(res.data.message);
       setNewUser({
@@ -244,6 +247,7 @@ export default function SettingsView({
     if (role === 'admin') return 'Admin Sistem';
     if (role === 'ppic') return 'WIP & Plan Cut';
     if (role === 'leader') return 'Petugas Input Cutting';
+    if (role === 'attendance_leader') return 'Leader Absensi';
     return 'Viewer';
   };
 
@@ -272,6 +276,9 @@ export default function SettingsView({
   const roleAuthorityLabel = (u) => {
     if (u.role === 'leader') {
       return 'Input, Upload & Edit Seluruh Section Cutting';
+    }
+    if (u.role === 'attendance_leader') {
+      return `Absensi Operator — Section ${u.section?.name || '-'}`;
     }
     if (u.role === 'ppic') return 'Kelola Plan Cut Harian & Target Produksi (WIP)';
     if (u.role === 'viewer') return 'Monitoring Dashboard & Laporan (Read-Only)';
@@ -548,14 +555,32 @@ export default function SettingsView({
             </div>
             <select
               value={newUser.role}
-              onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
+              onChange={(e) => setNewUser({ ...newUser, role: e.target.value, section_id: '' })}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-500"
             >
+              <option value="attendance_leader">Leader Absensi (Per Section)</option>
               <option value="leader">Petugas Input Cutting (Semua Section)</option>
               <option value="ppic">Petugas WIP &amp; Plan Cut (PPIC)</option>
               <option value="admin">Admin Sistem (Pengaturan Akun)</option>
               <option value="viewer">Viewer / Management (Read-Only)</option>
             </select>
+            {newUser.role === 'attendance_leader' && (
+              <select
+                required
+                value={newUser.section_id}
+                onChange={(e) => setNewUser({ ...newUser, section_id: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-500"
+              >
+                <option value="">-- Pilih Section Absensi --</option>
+                {sections
+                  .filter((s) => s.code !== 'sewing')
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+              </select>
+            )}
             <button
               type="submit"
               className="w-full rounded-xl bg-[#2F5BE0] py-2 text-xs font-semibold text-white hover:bg-blue-700"
@@ -597,11 +622,13 @@ export default function SettingsView({
                       <td className="py-2.5 pr-3 text-slate-600">
                         {u.role === 'leader'
                           ? 'Semua Section Cutting'
-                          : u.role === 'ppic'
-                            ? 'Plan Cut & Target WIP'
-                            : u.role === 'admin'
-                              ? 'Pengaturan Sistem (Non-Section)'
-                              : 'Read-Only'}
+                          : u.role === 'attendance_leader'
+                            ? `Absensi — ${u.section?.name || '-'}`
+                            : u.role === 'ppic'
+                              ? 'Plan Cut & Target WIP'
+                              : u.role === 'admin'
+                                ? 'Pengaturan Sistem (Non-Section)'
+                                : 'Read-Only'}
                       </td>
                       <td className="py-2.5 text-center">
                         <div className="inline-flex items-center gap-1">

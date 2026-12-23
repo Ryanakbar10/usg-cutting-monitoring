@@ -183,7 +183,9 @@ export default function Sidebar({
                   ? 'Petugas WIP & Plan Cut'
                   : user.role === 'leader'
                     ? 'Petugas Input Cutting (Semua Section)'
-                    : 'Viewer (Read-Only)'}
+                    : user.role === 'attendance_leader'
+                      ? `Leader Absensi (${user.section?.name || 'Section'})`
+                      : 'Viewer (Read-Only)'}
             </p>
           </div>
         )}

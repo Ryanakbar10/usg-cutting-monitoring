@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CutPlanController;
 use App\Http\Controllers\Api\CuttingOrderController;
@@ -28,6 +29,8 @@ Route::get('/setup', function () {
                 'production_logs' => '2026_01_01_000007_create_production_logs_table',
                 'cut_plans' => '2026_01_01_000009_create_cut_plans_table',
                 'personal_access_tokens' => '2026_12_19_020518_create_personal_access_tokens_table',
+                'operators' => '2026_12_23_000016_create_operators_table',
+                'operator_attendances' => '2026_12_23_000017_create_operator_attendances_table',
             ];
             foreach ($tableToMigration as $table => $migration) {
                 if (Schema::hasTable($table) && DB::table('migrations')->where('migration', $migration)->doesntExist()) {
@@ -42,11 +45,13 @@ Route::get('/setup', function () {
             Artisan::call('db:seed', ['--force' => true]);
             $seeded = true;
         }
+        $addedLeaders = \Database\Seeders\DatabaseSeeder::seedAttendanceLeaders();
 
         return response()->json([
             'status' => 'ok',
             'migrated' => true,
             'seeded_initial_accounts' => $seeded,
+            'added_attendance_leaders' => $addedLeaders,
             'sections_count' => \App\Models\Section::count(),
             'users_count' => \App\Models\User::count(),
         ]);
@@ -71,6 +76,9 @@ Route::get('/targets/monthly', [TargetController::class, 'monthly']);
 Route::get('/cutting-orders', [CuttingOrderController::class, 'index']);
 Route::get('/cut-plans', [CutPlanController::class, 'index']);
 Route::get('/cut-plans/dates', [CutPlanController::class, 'dates']);
+Route::get('/attendance/operators', [AttendanceController::class, 'operators']);
+Route::get('/attendance/daily', [AttendanceController::class, 'daily']);
+Route::get('/attendance/monthly', [AttendanceController::class, 'monthly']);
 
 // Auth
 Route::post('/auth/login', [AuthController::class, 'login']);
@@ -109,4 +117,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/settings/shifts/{shift}', [SettingsController::class, 'updateShift']);
     Route::get('/settings/activity', [SettingsController::class, 'activity']);
     Route::get('/settings/backup', [SettingsController::class, 'backup']);
+
+    // Operator Attendance & Master Operator (Leader Absensi per Section & Admin)
+    Route::post('/attendance/operators', [AttendanceController::class, 'storeOperator']);
+    Route::post('/attendance/operators/bulk', [AttendanceController::class, 'bulkStoreOperators']);
+    Route::put('/attendance/operators/{operator}', [AttendanceController::class, 'updateOperator']);
+    Route::delete('/attendance/operators/{operator}', [AttendanceController::class, 'destroyOperator']);
+    Route::post('/attendance/daily', [AttendanceController::class, 'saveDaily']);
 });

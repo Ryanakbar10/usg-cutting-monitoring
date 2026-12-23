@@ -1,44 +1,1309 @@
-import { ArrowLeft, CalendarCheck2, Clock } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
+import {
+  Calendar,
+  CalendarDays,
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  Lock,
+  Pencil,
+  Plus,
+  Save,
+  Search,
+  ShieldAlert,
+  Trash2,
+  UploadCloud,
+  UserCheck,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { exportMonthlyAttendanceExcel } from '../utils/exportAttendanceExcel';
+import { formatDateID, getTodayISO } from '../utils/formatters';
 
-export default function AttendanceView({ onBackToDashboard }) {
+const ATTENDANCE_SECTION_CODES = [
+  'spreading',
+  'cutting',
+  'numbering',
+  'fuse',
+  'repinning',
+  'check_replace',
+  'loading',
+];
+
+const STATUS_OPTIONS = [
+  {
+    code: 'H',
+    short: '✓',
+    label: 'Hadir',
+    desc: 'Hadir bekerja',
+    activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+    badgeCls: 'bg-emerald-100 text-emerald-800',
+  },
+  {
+    code: 'S',
+    short: 'S',
+    label: 'Sakit',
+    desc: '1. Sakit (S)',
+    activeCls: 'bg-amber-500 text-white border-amber-500 shadow-xs',
+    badgeCls: 'bg-amber-100 text-amber-800',
+  },
+  {
+    code: 'CT',
+    short: 'CT',
+    label: 'Cuti',
+    desc: '2. Cuti (CT)',
+    activeCls: 'bg-blue-600 text-white border-blue-600 shadow-xs',
+    badgeCls: 'bg-blue-100 text-blue-800',
+  },
+  {
+    code: 'P',
+    short: 'P',
+    label: 'Permition',
+    desc: '3. Permition / Izin (P)',
+    activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
+    badgeCls: 'bg-indigo-100 text-indigo-800',
+  },
+  {
+    code: 'DR',
+    short: 'DR',
+    label: 'Surat Klinik/RS',
+    desc: '4. Sakit dengan Surat dari Klinik Perusahaan/RS (DR)',
+    activeCls: 'bg-orange-600 text-white border-orange-600 shadow-xs',
+    badgeCls: 'bg-orange-100 text-orange-800',
+  },
+  {
+    code: 'H2',
+    short: 'H2',
+    label: 'Melahirkan',
+    desc: '5. Melahirkan (H2)',
+    activeCls: 'bg-pink-600 text-white border-pink-600 shadow-xs',
+    badgeCls: 'bg-pink-100 text-pink-800',
+  },
+  {
+    code: 'A',
+    short: 'A',
+    label: 'Alfa',
+    desc: '6. Tanpa Keterangan / Alfa (A)',
+    activeCls: 'bg-rose-600 text-white border-rose-600 shadow-xs',
+    badgeCls: 'bg-rose-100 text-rose-800',
+  },
+  {
+    code: 'SL',
+    short: 'SL',
+    label: 'Sakit Lama',
+    desc: '7. Sakit Lama (SL)',
+    activeCls: 'bg-purple-600 text-white border-purple-600 shadow-xs',
+    badgeCls: 'bg-purple-100 text-purple-800',
+  },
+];
+
+const STATUS_MAP = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.code, s]));
+
+const MONTH_NAMES = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function shiftDateISO(isoDate, deltaDays) {
+  const d = new Date(`${isoDate}T00:00:00`);
+  d.setDate(d.getDate() + deltaDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function shiftMonthISO(monthISO, deltaMonths) {
+  const [y, m] = String(monthISO || getTodayISO().slice(0, 7)).split('-').map(Number);
+  const d = new Date(y, m - 1 + deltaMonths, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthLabel(monthISO) {
+  const [y, m] = String(monthISO || '').split('-').map(Number);
+  if (!y || !m) return monthISO;
+  return `${MONTH_NAMES[m - 1] || ''} ${y}`;
+}
+
+export default function AttendanceView({ sections = [], onOpenLogin }) {
+  const { user, isAdmin, isAttendanceLeader, canManageAttendance } = useAuth();
+
+  const attendanceSections = useMemo(
+    () => sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code)),
+    [sections]
+  );
+
+  const [subTab, setSubTab] = useState('daily'); // 'daily' | 'monthly' | 'operators'
+  const [selectedSectionId, setSelectedSectionId] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(getTodayISO());
+  const [selectedMonth, setSelectedMonth] = useState(getTodayISO().slice(0, 7));
+
+  const [dailyData, setDailyData] = useState(null);
+  const [draftEntries, setDraftEntries] = useState({}); // { [operator_id]: { status, notes } }
+  const [dirty, setDirty] = useState(false);
+  const [loadingDaily, setLoadingDaily] = useState(false);
+  const [savingDaily, setSavingDaily] = useState(false);
+  const [dailySearch, setDailySearch] = useState('');
+
+  const [monthlyData, setMonthlyData] = useState(null);
+  const [loadingMonthly, setLoadingMonthly] = useState(false);
+
+  const [operators, setOperators] = useState([]);
+  const [loadingOps, setLoadingOps] = useState(false);
+  const [opSearch, setOpSearch] = useState('');
+  const [newOpName, setNewOpName] = useState('');
+  const [newOpNik, setNewOpNik] = useState('');
+  const [editingOpId, setEditingOpId] = useState(null);
+  const [editOpName, setEditOpName] = useState('');
+  const [editOpNik, setEditOpNik] = useState('');
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [busyOp, setBusyOp] = useState(false);
+
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  // Auto-select leader's section on login, or first section (Spreading)
+  useEffect(() => {
+    if (isAttendanceLeader && user?.section_id) {
+      setSelectedSectionId(Number(user.section_id));
+      return;
+    }
+    if (!selectedSectionId && attendanceSections.length > 0) {
+      setSelectedSectionId(attendanceSections[0].id);
+    }
+  }, [isAttendanceLeader, user?.section_id, attendanceSections, selectedSectionId]);
+
+  const activeSection = useMemo(
+    () => attendanceSections.find((s) => Number(s.id) === Number(selectedSectionId)) || attendanceSections[0] || null,
+    [attendanceSections, selectedSectionId]
+  );
+
+  const canEditActive = activeSection ? canManageAttendance(activeSection.id) : false;
+
+  const fetchDaily = useCallback(async () => {
+    if (!activeSection) return;
+    setLoadingDaily(true);
+    try {
+      const res = await api.get('/attendance/daily', {
+        params: { section_id: activeSection.id, date: selectedDate },
+      });
+      setDailyData(res.data);
+      const nextDraft = {};
+      (res.data.rows || []).forEach((r) => {
+        nextDraft[r.operator_id] = {
+          status: r.status || '',
+          notes: r.notes || '',
+        };
+      });
+      setDraftEntries(nextDraft);
+      setDirty(false);
+    } catch {
+      setDailyData(null);
+    } finally {
+      setLoadingDaily(false);
+    }
+  }, [activeSection, selectedDate]);
+
+  const fetchMonthly = useCallback(async () => {
+    if (!activeSection) return;
+    setLoadingMonthly(true);
+    try {
+      const res = await api.get('/attendance/monthly', {
+        params: { section_id: activeSection.id, month: selectedMonth },
+      });
+      setMonthlyData(res.data);
+    } catch {
+      setMonthlyData(null);
+    } finally {
+      setLoadingMonthly(false);
+    }
+  }, [activeSection, selectedMonth]);
+
+  const fetchOperators = useCallback(async () => {
+    if (!activeSection) return;
+    setLoadingOps(true);
+    try {
+      const res = await api.get('/attendance/operators', {
+        params: { section_id: activeSection.id },
+      });
+      setOperators(res.data.operators || []);
+    } catch {
+      setOperators([]);
+    } finally {
+      setLoadingOps(false);
+    }
+  }, [activeSection]);
+
+  useEffect(() => {
+    if (subTab === 'daily') fetchDaily();
+    if (subTab === 'monthly') fetchMonthly();
+    if (subTab === 'operators') fetchOperators();
+  }, [subTab, fetchDaily, fetchMonthly, fetchOperators]);
+
+  const handleStatusToggle = (operatorId, code) => {
+    if (!canEditActive) return;
+    setDraftEntries((prev) => {
+      const cur = prev[operatorId] || { status: '', notes: '' };
+      const nextStatus = cur.status === code ? '' : code;
+      return {
+        ...prev,
+        [operatorId]: { ...cur, status: nextStatus },
+      };
+    });
+    setDirty(true);
+    setMsg('');
+    setErr('');
+  };
+
+  const handleNoteChange = (operatorId, notes) => {
+    if (!canEditActive) return;
+    setDraftEntries((prev) => ({
+      ...prev,
+      [operatorId]: { ...(prev[operatorId] || { status: '' }), notes },
+    }));
+    setDirty(true);
+  };
+
+  const handleMarkAllPresent = () => {
+    if (!canEditActive || !dailyData?.rows?.length) return;
+    setDraftEntries((prev) => {
+      const next = { ...prev };
+      dailyData.rows.forEach((r) => {
+        const cur = next[r.operator_id] || { status: '', notes: '' };
+        // Fill empty rows as Hadir (or if all already filled, keep existing absences untouched)
+        if (!cur.status) {
+          next[r.operator_id] = { ...cur, status: 'H' };
+        }
+      });
+      // If every row already had a status, allow setting all to H
+      const hadAnyEmpty = dailyData.rows.some((r) => !prev[r.operator_id]?.status);
+      if (!hadAnyEmpty) {
+        dailyData.rows.forEach((r) => {
+          next[r.operator_id] = { ...(next[r.operator_id] || {}), status: 'H' };
+        });
+      }
+      return next;
+    });
+    setDirty(true);
+    setMsg('');
+    setErr('');
+  };
+
+  const handleSaveDaily = async () => {
+    if (!canEditActive || !activeSection || !dailyData?.rows?.length) return;
+    setSavingDaily(true);
+    setMsg('');
+    setErr('');
+    try {
+      const entries = dailyData.rows.map((r) => ({
+        operator_id: r.operator_id,
+        status: draftEntries[r.operator_id]?.status || null,
+        notes: draftEntries[r.operator_id]?.notes || '',
+      }));
+      const res = await api.post('/attendance/daily', {
+        section_id: activeSection.id,
+        attendance_date: selectedDate,
+        entries,
+      });
+      setMsg(res.data.message);
+      setDirty(false);
+      fetchDaily();
+    } catch (e) {
+      setErr(e.response?.data?.message || 'Gagal menyimpan absensi harian.');
+    } finally {
+      setSavingDaily(false);
+    }
+  };
+
+  // Live KPI counts computed from current draftEntries
+  const liveStats = useMemo(() => {
+    const rows = dailyData?.rows || [];
+    let hadir = 0;
+    let absent = 0;
+    let unrecorded = 0;
+    const byCode = {};
+    STATUS_OPTIONS.forEach((s) => {
+      byCode[s.code] = 0;
+    });
+    rows.forEach((r) => {
+      const st = draftEntries[r.operator_id]?.status || '';
+      if (!st) {
+        unrecorded++;
+      } else if (st === 'H') {
+        hadir++;
+        byCode.H++;
+      } else {
+        absent++;
+        if (byCode[st] !== undefined) byCode[st]++;
+      }
+    });
+    return { total: rows.length, hadir, absent, unrecorded, byCode };
+  }, [dailyData, draftEntries]);
+
+  const filteredDailyRows = useMemo(() => {
+    const q = dailySearch.trim().toLowerCase();
+    const rows = dailyData?.rows || [];
+    if (!q) return rows;
+    return rows.filter(
+      (r) =>
+        (r.name || '').toLowerCase().includes(q) ||
+        (r.nik || '').toLowerCase().includes(q)
+    );
+  }, [dailyData, dailySearch]);
+
+  const filteredOperators = useMemo(() => {
+    const q = opSearch.trim().toLowerCase();
+    if (!q) return operators;
+    return operators.filter(
+      (op) =>
+        (op.name || '').toLowerCase().includes(q) ||
+        (op.nik || '').toLowerCase().includes(q)
+    );
+  }, [operators, opSearch]);
+
+  // Master Operator Handlers
+  const handleAddOperator = async (e) => {
+    e.preventDefault();
+    if (!canEditActive || !activeSection || !newOpName.trim()) return;
+    setBusyOp(true);
+    setMsg('');
+    setErr('');
+    try {
+      const res = await api.post('/attendance/operators', {
+        section_id: activeSection.id,
+        name: newOpName.trim(),
+        nik: newOpNik.trim() || null,
+      });
+      setMsg(res.data.message);
+      setNewOpName('');
+      setNewOpNik('');
+      fetchOperators();
+    } catch (e2) {
+      setErr(e2.response?.data?.message || 'Gagal menambah operator.');
+    } finally {
+      setBusyOp(false);
+    }
+  };
+
+  const handleBulkAddText = async () => {
+    if (!canEditActive || !activeSection || !bulkText.trim()) return;
+    const parsed = bulkText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const parts = line.split(/[\t,;]+/).map((p) => p.trim());
+        return { name: parts[0] || '', nik: parts[1] || null };
+      })
+      .filter((item) => item.name.length > 0);
+
+    if (!parsed.length) return;
+    setBusyOp(true);
+    setMsg('');
+    setErr('');
+    try {
+      const res = await api.post('/attendance/operators/bulk', {
+        section_id: activeSection.id,
+        operators: parsed,
+      });
+      setMsg(res.data.message);
+      setBulkText('');
+      setBulkOpen(false);
+      fetchOperators();
+    } catch (e) {
+      setErr(e.response?.data?.message || 'Gagal menambahkan daftar operator.');
+    } finally {
+      setBusyOp(false);
+    }
+  };
+
+  const handleBulkExcelUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !canEditActive || !activeSection) return;
+    setBusyOp(true);
+    setMsg('');
+    setErr('');
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+      let nameCol = 1;
+      let nikCol = 2;
+      let startRow = 0;
+
+      for (let r = 0; r < Math.min(12, matrix.length); r++) {
+        const row = matrix[r].map((c) => String(c || '').trim().toUpperCase());
+        const nIdx = row.findIndex((c) => c === 'NAMA' || c === 'NAME' || c === 'NAMA OPERATOR');
+        if (nIdx !== -1) {
+          nameCol = nIdx;
+          const kIdx = row.findIndex((c) => c === 'NIK' || c === 'ID' || c === 'NO NIK');
+          nikCol = kIdx !== -1 ? kIdx : nIdx + 1;
+          startRow = r + 1;
+          break;
+        }
+      }
+
+      const parsed = [];
+      for (let r = startRow; r < matrix.length; r++) {
+        const rawName = String(matrix[r]?.[nameCol] ?? '').trim();
+        if (!rawName || /^KETERANGAN|^TOTAL|^NO$/i.test(rawName) || /^\d+$/.test(rawName)) {
+          continue;
+        }
+        const rawNik = String(matrix[r]?.[nikCol] ?? '').trim();
+        parsed.push({ name: rawName, nik: rawNik || null });
+      }
+
+      if (!parsed.length) {
+        setErr('Tidak ditemukan kolom NAMA operator di file Excel/ODS tersebut.');
+        return;
+      }
+
+      const res = await api.post('/attendance/operators/bulk', {
+        section_id: activeSection.id,
+        operators: parsed,
+      });
+      setMsg(res.data.message);
+      setBulkOpen(false);
+      fetchOperators();
+    } catch (e2) {
+      setErr(e2.response?.data?.message || 'Gagal membaca file daftar operator.');
+    } finally {
+      setBusyOp(false);
+    }
+  };
+
+  const handleSaveEditOp = async (opId) => {
+    if (!editOpName.trim()) return;
+    setBusyOp(true);
+    setMsg('');
+    setErr('');
+    try {
+      const res = await api.put(`/attendance/operators/${opId}`, {
+        name: editOpName.trim(),
+        nik: editOpNik.trim() || null,
+      });
+      setMsg(res.data.message);
+      setEditingOpId(null);
+      fetchOperators();
+    } catch (e) {
+      setErr(e.response?.data?.message || 'Gagal memperbarui operator.');
+    } finally {
+      setBusyOp(false);
+    }
+  };
+
+  const handleDeleteOp = async (op) => {
+    if (!window.confirm(`Hapus operator "${op.name}" beserta riwayat absensinya?`)) return;
+    setBusyOp(true);
+    setMsg('');
+    setErr('');
+    try {
+      const res = await api.delete(`/attendance/operators/${op.id}`);
+      setMsg(res.data.message);
+      fetchOperators();
+    } catch (e) {
+      setErr(e.response?.data?.message || 'Gagal menghapus operator.');
+    } finally {
+      setBusyOp(false);
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-2xl py-6 sm:py-10">
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <div className="border-b border-slate-100 bg-gradient-to-r from-[#192344] to-[#26386B] px-6 py-5 text-white">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/15">
-              <CalendarCheck2 className="h-6 w-6 text-emerald-300" />
-            </div>
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-amber-200 uppercase">
-                <Clock className="h-3 w-3" />
-                Segera Hadir
-              </span>
-              <h2 className="mt-1 text-base font-extrabold sm:text-lg">
-                Modul Absensi — Cutting Dress 2
-              </h2>
-            </div>
-          </div>
+    <div className="space-y-5">
+      {/* Top Sub-Navigation & Auth Access Banner */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'daily', label: 'Absensi Harian', icon: UserCheck },
+            { id: 'monthly', label: 'Rekap Bulanan (1–31)', icon: CalendarDays },
+            { id: 'operators', label: 'Daftar Operator', icon: Users },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setSubTab(tab.id);
+                  setMsg('');
+                  setErr('');
+                }}
+                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-[#2F5BE0] text-white shadow-xs'
+                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="space-y-4 p-6 text-center sm:p-8">
-          <p className="mx-auto max-w-md text-xs leading-relaxed text-slate-600 sm:text-sm">
-            Halaman pencatatan dan rekap absensi karyawan Cutting Dress 2 sedang dalam tahap
-            penyusunan format bersama mentor dan akan segera diaktifkan di menu ini.
-          </p>
-
-          <div className="pt-2">
+        {/* Access Status / Quick Login */}
+        <div className="flex flex-wrap items-center gap-2">
+          {!user ? (
             <button
               type="button"
-              onClick={onBackToDashboard}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2F5BE0] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
+              onClick={onOpenLogin}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
             >
-              <ArrowLeft className="h-4 w-4" />
-              Kembali ke Dashboard
+              <Lock className="h-3.5 w-3.5" />
+              Login Leader Section untuk Absensi
             </button>
-          </div>
+          ) : canEditActive ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isAdmin
+                ? 'Admin — Akses Penuh Semua Section'
+                : `Leader Absensi — ${activeSection?.name || ''}`}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+              <Lock className="h-3.5 w-3.5" />
+              {isAttendanceLeader
+                ? `Mode Lihat — Akses edit khusus section Anda`
+                : 'Mode Lihat — Login Leader Section untuk mengisi absensi'}
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Section Selector Strip (Spreading s/d Loading) */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+            Pilih Section (Spreading s/d Loading)
+          </span>
+          {isAttendanceLeader && user?.section?.name && (
+            <span className="text-[11px] font-semibold text-emerald-700">
+              Section Anda: {user.section.name}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {attendanceSections.map((sec) => {
+            const isSelected = Number(activeSection?.id) === Number(sec.id);
+            const isOwnSection = isAttendanceLeader && Number(user?.section_id) === Number(sec.id);
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => {
+                  setSelectedSectionId(sec.id);
+                  setMsg('');
+                  setErr('');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                  isSelected
+                    ? 'bg-[#192344] text-white shadow-xs'
+                    : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300 hover:bg-white'
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: sec.color }}
+                />
+                <span>{sec.name}</span>
+                {isOwnSection && (
+                  <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                    Anda
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Feedback Alerts */}
+      {msg && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{msg}</span>
+        </div>
+      )}
+      {err && (
+        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          <span>{err}</span>
+        </div>
+      )}
+
+      {/* ==================== TAB 1: ABSENSI HARIAN ==================== */}
+      {subTab === 'daily' && (
+        <div className="space-y-4">
+          {/* Date Filter Bar + Quick Actions */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate((d) => shiftDateISO(d, -1))}
+                  title="Hari sebelumnya"
+                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                  className="bg-transparent px-2 text-xs font-bold text-slate-800 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate((d) => shiftDateISO(d, 1))}
+                  title="Hari berikutnya"
+                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedDate(getTodayISO())}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Hari Ini
+              </button>
+
+              <span className="text-xs font-semibold text-slate-500">
+                {formatDateID(selectedDate)}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 sm:w-52 sm:flex-initial">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={dailySearch}
+                  onChange={(e) => setDailySearch(e.target.value)}
+                  placeholder="Cari nama / NIK..."
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs outline-none focus:border-blue-500 focus:bg-white"
+                />
+              </div>
+
+              {canEditActive && (dailyData?.rows?.length || 0) > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleMarkAllPresent}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    Semua Hadir (✓)
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={savingDaily}
+                    onClick={handleSaveDaily}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingDaily ? 'Menyimpan...' : dirty ? 'Simpan Absensi *' : 'Simpan Absensi'}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* 4 KPI Summary Cards */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-slate-500">Total Operator</p>
+              <p className="mt-1 text-2xl font-extrabold text-slate-900">{liveStats.total}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                Section {activeSection?.name || '-'}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-emerald-700">Hadir (✓)</p>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-600">{liveStats.hadir}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {liveStats.total > 0
+                  ? `${Math.round((liveStats.hadir / liveStats.total) * 100)}% kehadiran`
+                  : '0% kehadiran'}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-rose-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-rose-700">Tidak Hadir</p>
+              <p className="mt-1 text-2xl font-extrabold text-rose-600">{liveStats.absent}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                S:{liveStats.byCode.S} • CT:{liveStats.byCode.CT} • P:{liveStats.byCode.P} • A:{liveStats.byCode.A}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-amber-700">Belum Diabsen</p>
+              <p className="mt-1 text-2xl font-extrabold text-amber-600">{liveStats.unrecorded}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {dirty ? 'Ada perubahan belum disimpan' : 'Tersinkron ke database'}
+              </p>
+            </div>
+          </div>
+
+          {/* Daily Operator Checklist Table */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Daftar Absensi Operator — {activeSection?.name || ''}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Leader: <strong>{dailyData?.leader_name || '-'}</strong> • Tanggal:{' '}
+                  <strong>{formatDateID(selectedDate)}</strong>
+                </p>
+              </div>
+              {canEditActive && (dailyData?.rows?.length || 0) === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSubTab('operators')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Tambah Daftar Operator
+                </button>
+              )}
+            </div>
+
+            {loadingDaily ? (
+              <p className="px-5 py-10 text-center text-xs text-slate-400">
+                Memuat daftar absensi operator...
+              </p>
+            ) : !dailyData?.rows?.length ? (
+              <div className="px-5 py-10 text-center">
+                <Users className="mx-auto h-9 w-9 text-slate-300" />
+                <p className="mt-2 text-xs font-semibold text-slate-600">
+                  Belum ada daftar operator terdaftar untuk section {activeSection?.name}.
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {canEditActive
+                    ? 'Buka tab "Daftar Operator" untuk menambahkan nama & NIK operator (bisa ketik, paste, atau import Excel).'
+                    : 'Minta Leader Section atau Admin untuk mendaftarkan nama operator section ini.'}
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[780px] text-left text-xs">
+                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
+                    <tr>
+                      <th className="w-12 px-4 py-3 text-center">No</th>
+                      <th className="min-w-[180px] px-4 py-3">Nama Operator &amp; NIK</th>
+                      <th className="px-4 py-3">Status Kehadiran</th>
+                      <th className="w-52 px-4 py-3">Catatan (Opsional)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredDailyRows.map((row) => {
+                      const draft = draftEntries[row.operator_id] || { status: '', notes: '' };
+                      return (
+                        <tr key={row.operator_id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-2.5 text-center font-semibold text-slate-500">
+                            {row.no}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="font-bold text-slate-800">{row.name}</div>
+                            {row.nik && (
+                              <div className="font-mono text-[11px] text-slate-400">
+                                NIK: {row.nik}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex flex-wrap gap-1.5">
+                              {STATUS_OPTIONS.map((opt) => {
+                                const isSelected = draft.status === opt.code;
+                                return (
+                                  <button
+                                    key={opt.code}
+                                    type="button"
+                                    disabled={!canEditActive}
+                                    onClick={() => handleStatusToggle(row.operator_id, opt.code)}
+                                    title={opt.desc}
+                                    className={`inline-flex h-8 min-w-[38px] items-center justify-center rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                                      isSelected
+                                        ? opt.activeCls
+                                        : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60'
+                                    }`}
+                                  >
+                                    {opt.code === 'H' ? (
+                                      <span className="inline-flex items-center gap-1">
+                                        <Check className="h-3.5 w-3.5" />
+                                        Hadir
+                                      </span>
+                                    ) : (
+                                      opt.short
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <input
+                              type="text"
+                              disabled={!canEditActive}
+                              value={draft.notes}
+                              onChange={(e) => handleNoteChange(row.operator_id, e.target.value)}
+                              placeholder={canEditActive ? 'Keterangan...' : '-'}
+                              className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 text-xs outline-none focus:border-blue-500 focus:bg-white disabled:border-transparent disabled:bg-transparent"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Official Legend Footer */}
+            <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+              <p className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                Keterangan Kode Absensi:
+              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                {STATUS_OPTIONS.map((opt) => (
+                  <span key={opt.code} className="inline-flex items-center gap-1">
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${opt.badgeCls}`}>
+                      {opt.short}
+                    </span>
+                    <span>{opt.label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 2: REKAP BULANAN (1–31) ==================== */}
+      {subTab === 'monthly' && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonthISO(m, -1))}
+                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="min-w-[130px] px-2 text-center text-xs font-bold text-slate-800">
+                  {formatMonthLabel(selectedMonth)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonthISO(m, 1))}
+                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <span className="text-xs text-slate-500">
+                Klik tanggal di header tabel untuk langsung mengedit hari tersebut.
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={!monthlyData?.rows?.length}
+              onClick={() => exportMonthlyAttendanceExcel(monthlyData)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export Excel (.xlsx)
+            </button>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+            <div className="border-b border-slate-100 px-5 py-3.5">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                DAFTAR ABSENSI OPERATOR — {activeSection?.name?.toUpperCase() || ''}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Leader: <strong>{monthlyData?.leader_name || '-'}</strong> • Bulan:{' '}
+                <strong>{formatMonthLabel(selectedMonth)}</strong>
+              </p>
+            </div>
+
+            {loadingMonthly ? (
+              <p className="px-5 py-10 text-center text-xs text-slate-400">
+                Memuat rekap bulanan...
+              </p>
+            ) : !monthlyData?.rows?.length ? (
+              <p className="px-5 py-10 text-center text-xs text-slate-400">
+                Belum ada operator terdaftar pada section {activeSection?.name}.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-50 font-bold text-slate-600">
+                      <th className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
+                        No
+                      </th>
+                      <th className="sticky left-9 z-10 min-w-[150px] border-r border-b border-slate-200 bg-slate-50 px-3 py-2">
+                        Nama
+                      </th>
+                      <th className="min-w-[80px] border-r border-b border-slate-200 px-2.5 py-2">
+                        NIK
+                      </th>
+                      {(monthlyData.days || []).map((d) => (
+                        <th
+                          key={d.day}
+                          onClick={() => {
+                            setSelectedDate(d.date);
+                            setSubTab('daily');
+                          }}
+                          title={`Buka absensi tgl ${formatDateID(d.date)}`}
+                          className={`min-w-[30px] cursor-pointer border-r border-b border-slate-200 px-1 py-2 text-center transition hover:bg-blue-100 ${
+                            d.is_sunday ? 'bg-rose-50 text-rose-600' : ''
+                          }`}
+                        >
+                          <div>{d.day}</div>
+                          <div className="text-[9px] font-medium opacity-75">{d.day_name}</div>
+                        </th>
+                      ))}
+                      {STATUS_OPTIONS.map((s) => (
+                        <th
+                          key={s.code}
+                          title={s.desc}
+                          className="min-w-[32px] border-r border-b border-slate-200 bg-slate-100 px-1.5 py-2 text-center font-extrabold text-slate-700"
+                        >
+                          {s.code}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {monthlyData.rows.map((op) => (
+                      <tr key={op.operator_id} className="hover:bg-slate-50/70">
+                        <td className="sticky left-0 z-10 border-r border-slate-100 bg-white px-2.5 py-2 text-center font-semibold text-slate-500">
+                          {op.no}
+                        </td>
+                        <td className="sticky left-9 z-10 border-r border-slate-100 bg-white px-3 py-2 font-bold whitespace-nowrap text-slate-800">
+                          {op.name}
+                        </td>
+                        <td className="border-r border-slate-100 px-2.5 py-2 font-mono text-[10px] whitespace-nowrap text-slate-500">
+                          {op.nik || '-'}
+                        </td>
+                        {(monthlyData.days || []).map((d) => {
+                          const code = op.records?.[String(d.day)] || '';
+                          const st = STATUS_MAP[code];
+                          return (
+                            <td
+                              key={d.day}
+                              onClick={() => {
+                                setSelectedDate(d.date);
+                                setSubTab('daily');
+                              }}
+                              className={`cursor-pointer border-r border-slate-100 px-1 py-1.5 text-center font-bold ${
+                                d.is_sunday && !st ? 'bg-rose-50/40' : ''
+                              }`}
+                            >
+                              {st ? (
+                                <span
+                                  className={`inline-block min-w-[22px] rounded px-1 py-0.5 text-[10px] ${st.badgeCls}`}
+                                >
+                                  {st.short}
+                                </span>
+                              ) : (
+                                <span className="text-slate-300">-</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                        {STATUS_OPTIONS.map((s) => {
+                          const val = Number(op.totals?.[s.code] || 0);
+                          return (
+                            <td
+                              key={s.code}
+                              className={`border-r border-slate-100 bg-slate-50/70 px-1.5 py-2 text-center font-bold ${
+                                val > 0 ? 'text-slate-800' : 'text-slate-300'
+                              }`}
+                            >
+                              {val}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Official Legend */}
+            <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                {STATUS_OPTIONS.map((opt) => (
+                  <span key={opt.code} className="inline-flex items-center gap-1">
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${opt.badgeCls}`}>
+                      {opt.short}
+                    </span>
+                    <span>{opt.desc}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 3: MASTER DAFTAR OPERATOR ==================== */}
+      {subTab === 'operators' && (
+        <div className="space-y-4">
+          {canEditActive && (
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <UserPlus className="h-4 w-4 text-blue-600" />
+                    Tambah Operator — Section {activeSection?.name || ''}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Daftarkan nama &amp; NIK operator yang akan muncul di daftar absensi harian.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setBulkOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  {bulkOpen ? 'Tutup Import Massal' : 'Tambah Banyak / Import Excel'}
+                </button>
+              </div>
+
+              <form onSubmit={handleAddOperator} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <div className="sm:col-span-6">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Nama Operator
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newOpName}
+                    onChange={(e) => setNewOpName(e.target.value)}
+                    placeholder="Contoh: FAUZAN"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    NIK (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newOpNik}
+                    onChange={(e) => setNewOpNik(e.target.value)}
+                    placeholder="Contoh: 20240101"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </div>
+                <div className="flex items-end sm:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={busyOp}
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Tambah
+                  </button>
+                </div>
+              </form>
+
+              {bulkOpen && (
+                <div className="mt-4 space-y-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-emerald-900">
+                      Tambah Banyak Operator Sekaligus (Paste Daftar Nama atau Upload Excel/ODS)
+                    </p>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+                      <UploadCloud className="h-3.5 w-3.5" />
+                      Import dari Excel / ODS
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.ods,.csv"
+                        onChange={handleBulkExcelUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={bulkText}
+                    onChange={(e) => setBulkText(e.target.value)}
+                    placeholder={'Tempel daftar nama (1 baris per operator, opsional koma untuk NIK):\nFAUZAN, 10012\nBAGUS AJI, 10013\nANGGA'}
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs outline-none focus:border-blue-500"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={busyOp || !bulkText.trim()}
+                      onClick={handleBulkAddText}
+                      className="rounded-xl bg-[#2F5BE0] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      Simpan Daftar Nama di Atas
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Operator List */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+              <h3 className="text-sm font-bold text-slate-900">
+                Daftar Operator — {activeSection?.name || ''} ({filteredOperators.length} orang)
+              </h3>
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={opSearch}
+                  onChange={(e) => setOpSearch(e.target.value)}
+                  placeholder="Cari nama / NIK..."
+                  className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs outline-none focus:border-blue-500 focus:bg-white"
+                />
+              </div>
+            </div>
+
+            {loadingOps ? (
+              <p className="px-5 py-8 text-center text-xs text-slate-400">
+                Memuat daftar operator...
+              </p>
+            ) : filteredOperators.length === 0 ? (
+              <p className="px-5 py-8 text-center text-xs text-slate-400">
+                Belum ada operator terdaftar pada section {activeSection?.name}.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left text-xs">
+                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
+                    <tr>
+                      <th className="w-14 px-4 py-2.5 text-center">No</th>
+                      <th className="px-4 py-2.5">Nama Operator</th>
+                      <th className="w-40 px-4 py-2.5">NIK</th>
+                      {canEditActive && <th className="w-36 px-4 py-2.5 text-center">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredOperators.map((op, idx) => {
+                      const isEditing = editingOpId === op.id;
+                      return (
+                        <tr key={op.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-2.5 text-center font-semibold text-slate-500">
+                            {idx + 1}
+                          </td>
+                          <td className="px-4 py-2.5 font-bold text-slate-800">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editOpName}
+                                onChange={(e) => setEditOpName(e.target.value)}
+                                className="h-8 w-full rounded-lg border border-blue-400 bg-white px-2.5 text-xs font-semibold outline-none"
+                              />
+                            ) : (
+                              op.name
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-slate-600">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editOpNik}
+                                onChange={(e) => setEditOpNik(e.target.value)}
+                                placeholder="NIK..."
+                                className="h-8 w-full rounded-lg border border-blue-400 bg-white px-2.5 text-xs outline-none"
+                              />
+                            ) : (
+                              op.nik || '-'
+                            )}
+                          </td>
+                          {canEditActive && (
+                            <td className="px-4 py-2.5 text-center">
+                              {isEditing ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={busyOp}
+                                    onClick={() => handleSaveEditOp(op.id)}
+                                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                                  >
+                                    Simpan
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingOpId(null)}
+                                    className="rounded-lg bg-slate-100 p-1 text-slate-500 hover:bg-slate-200"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingOpId(op.id);
+                                      setEditOpName(op.name);
+                                      setEditOpNik(op.nik || '');
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700 hover:bg-blue-100"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteOp(op)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-100"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

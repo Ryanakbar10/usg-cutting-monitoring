@@ -57,12 +57,24 @@ export function AuthProvider({ children }) {
   const isAdmin = user?.role === 'admin';
   const isPpic = user?.role === 'ppic';
   const isLeader = user?.role === 'leader';
+  const isAttendanceLeader = user?.role === 'attendance_leader';
   const canManagePlanning = isPpic;
 
   // Single Petugas Input Cutting (role: leader) can input/upload/edit all active cutting sections
   const canManageSection = () => {
     if (!user) return false;
     return user.role === 'leader';
+  };
+
+  // Admin can manage attendance across all sections; Leader Absensi strictly for their own section
+  const canManageAttendance = (sectionId = null) => {
+    if (!user) return false;
+    if (user.role === 'admin') return true;
+    if (user.role === 'attendance_leader') {
+      if (sectionId == null) return Boolean(user.section_id);
+      return Number(user.section_id) === Number(sectionId);
+    }
+    return false;
   };
 
   return (
@@ -73,10 +85,12 @@ export function AuthProvider({ children }) {
         isAdmin,
         isPpic,
         isLeader,
+        isAttendanceLeader,
         canManagePlanning,
         login,
         logout,
         canManageSection,
+        canManageAttendance,
       }}
     >
       {children}
