@@ -9,7 +9,26 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TargetController;
 use App\Http\Controllers\Api\UserController;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
+
+// One-time safe database setup endpoint for serverless deploy (idempotent: runs migrations + seeds only if empty)
+Route::get('/setup', function () {
+    Artisan::call('migrate', ['--force' => true]);
+    $seeded = false;
+    if (\App\Models\User::count() === 0) {
+        Artisan::call('db:seed', ['--force' => true]);
+        $seeded = true;
+    }
+
+    return response()->json([
+        'status' => 'ok',
+        'migrated' => true,
+        'seeded_initial_accounts' => $seeded,
+        'sections_count' => \App\Models\Section::count(),
+        'users_count' => \App\Models\User::count(),
+    ]);
+});
 
 // Public read-only monitoring endpoints
 Route::get('/meta', [DashboardController::class, 'meta']);

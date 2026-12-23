@@ -60,7 +60,16 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: (
+                    (env('VERCEL') || env('DB_SSL_MODE') === 'required')
+                        ? (array_values(array_filter([
+                            '/etc/ssl/certs/ca-certificates.crt',
+                            '/etc/pki/tls/certs/ca-bundle.crt',
+                            '/etc/ssl/certs/ca-bundle.crt',
+                            '/etc/ssl/cert.pem',
+                        ], 'file_exists'))[0] ?? null)
+                        : null
+                ),
             ]) : [],
         ],
 
@@ -80,7 +89,16 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: (
+                    (env('VERCEL') || env('DB_SSL_MODE') === 'required')
+                        ? (array_values(array_filter([
+                            '/etc/ssl/certs/ca-certificates.crt',
+                            '/etc/pki/tls/certs/ca-bundle.crt',
+                            '/etc/ssl/certs/ca-bundle.crt',
+                            '/etc/ssl/cert.pem',
+                        ], 'file_exists'))[0] ?? null)
+                        : null
+                ),
             ]) : [],
         ],
 

@@ -1,0 +1,9 @@
+/vendor
+/node_modules
+/tests
+/storage/logs/*
+.env
+.env.*
+!.env.example
+Dockerfile
+docker-entrypoint.sh
