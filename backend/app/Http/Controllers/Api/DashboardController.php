@@ -193,15 +193,6 @@ class DashboardController extends Controller
     {
         $date = $request->query('date', Carbon::today()->toDateString());
 
-        $availableDates = CutPlan::where('plan_qty_pcs', '>', 0)
-            ->select('plan_date')
-            ->distinct()
-            ->orderByDesc('plan_date')
-            ->limit(15)
-            ->pluck('plan_date')
-            ->map(fn ($d) => Carbon::parse($d)->toDateString())
-            ->values();
-
         // Include Plan Hari Ini for $date PLUS unfinished Plan Hari Ini from earlier dates
         $plansQuery = CutPlan::where('plan_qty_pcs', '>', 0)
             ->where(function ($q) use ($date) {
@@ -343,7 +334,7 @@ class DashboardController extends Controller
 
         return response()->json([
             'date' => $date,
-            'available_dates' => $availableDates,
+            'available_dates' => [],
             'section' => [
                 'id' => $section->id,
                 'code' => $section->code,
