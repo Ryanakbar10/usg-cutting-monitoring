@@ -166,18 +166,26 @@ class TargetController extends Controller
         ]);
 
         $defaultShiftId = (int) ($validated['shift_id'] ?? Shift::orderBy('id')->value('id') ?? 1);
+        $now = now();
 
+        $rows = [];
         foreach ($validated['targets'] as $item) {
-            DailyTarget::updateOrCreate(
-                [
-                    'production_date' => $validated['production_date'],
-                    'shift_id' => $defaultShiftId,
-                    'section_id' => $item['section_id'],
-                ],
-                [
-                    'target_qty' => $item['target_qty'],
-                    'updated_by' => $user->id,
-                ]
+            $rows[] = [
+                'production_date' => $validated['production_date'],
+                'shift_id' => $defaultShiftId,
+                'section_id' => (int) $item['section_id'],
+                'target_qty' => (float) $item['target_qty'],
+                'updated_by' => $user->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if ($rows !== []) {
+            DailyTarget::upsert(
+                $rows,
+                ['production_date', 'shift_id', 'section_id'],
+                ['target_qty', 'updated_by', 'updated_at']
             );
         }
 
@@ -205,7 +213,8 @@ class TargetController extends Controller
 
         $defaultShiftId = (int) ($validated['shift_id'] ?? Shift::orderBy('id')->value('id') ?? 1);
         $sectionsByCode = Section::where('is_active', true)->get()->keyBy('code');
-        $saved = 0;
+        $now = now();
+        $deduped = [];
         $dates = [];
 
         foreach ($validated['entries'] as $entry) {
@@ -214,21 +223,29 @@ class TargetController extends Controller
                 continue;
             }
 
-            DailyTarget::updateOrCreate(
-                [
-                    'production_date' => $entry['production_date'],
-                    'shift_id' => $defaultShiftId,
-                    'section_id' => $section->id,
-                ],
-                [
-                    'target_qty' => (float) $entry['target_qty'],
-                    'updated_by' => $user->id,
-                ]
-            );
-            $saved++;
+            $key = $entry['production_date'].'|'.$section->id;
+            $deduped[$key] = [
+                'production_date' => $entry['production_date'],
+                'shift_id' => $defaultShiftId,
+                'section_id' => $section->id,
+                'target_qty' => (float) $entry['target_qty'],
+                'updated_by' => $user->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
             $dates[$entry['production_date']] = true;
         }
 
+        $rows = array_values($deduped);
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DailyTarget::upsert(
+                $chunk,
+                ['production_date', 'shift_id', 'section_id'],
+                ['target_qty', 'updated_by', 'updated_at']
+            );
+        }
+
+        $saved = count($rows);
         $dayCount = count($dates);
 
         return response()->json([

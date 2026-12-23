@@ -274,6 +274,9 @@ class ProductionLogController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
+            $now = now();
+            $logsToInsert = [];
+
             foreach ($rows as $row) {
                 $qtyActual = (float) ($row['qty_actual'] ?? 0);
                 $totalQty += $qtyActual;
@@ -289,7 +292,7 @@ class ProductionLogController extends Controller
                     $touchedPlanIds[$matchedPlanId] = true;
                 }
 
-                ProductionLog::create([
+                $logsToInsert[] = [
                     'section_id' => $sectionId,
                     'shift_id' => $defaultShiftId,
                     'cutting_order_id' => $poNumber ? ($orderMap[$poNumber] ?? null) : null,
@@ -312,7 +315,13 @@ class ProductionLogController extends Controller
                     'defect_note' => $row['defect_note'] ?? null,
                     'repair_status' => ! empty($row['repair_status']) ? $row['repair_status'] : null,
                     'return_source' => ! empty($row['return_source']) ? $row['return_source'] : null,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            foreach (array_chunk($logsToInsert, 100) as $chunk) {
+                ProductionLog::insert($chunk);
             }
 
             if (! empty($touchedPlanIds)) {

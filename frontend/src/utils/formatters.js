@@ -324,6 +324,7 @@ export function extractWipTargetsFromSheet(
     if (s === 'CUTTING') return 'cutting';
     if (/NUMBER/.test(s)) return 'numbering';
     if (/REPIN/.test(s)) return 'repinning';
+    if (/REPLACE|CHECK/.test(s)) return 'check_replace';
     if (s === 'FUSE') return 'fuse';
     if (s === 'LOAD' || s === 'LOADING') return 'loading';
     if (/PLAN\s*SEWING/.test(s)) return 'sewing';

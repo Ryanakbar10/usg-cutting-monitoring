@@ -397,54 +397,96 @@ class CutPlanController extends Controller
         ]);
 
         $defaultShiftId = (int) ($validated['shift_id'] ?? Shift::orderBy('id')->value('id') ?? 1);
+        $now = now();
+        $userId = $request->user()->id;
 
-        $count = DB::transaction(function () use ($validated, $request, $defaultShiftId) {
-            $inserted = 0;
+        $count = DB::transaction(function () use ($validated, $defaultShiftId, $now, $userId) {
+            // 1) Batch-resolve CuttingOrders (2 queries instead of 2*N)
+            $poNumbers = array_values(array_unique(array_column($validated['rows'], 'po_number')));
+            $existingOrders = CuttingOrder::whereIn('po_number', $poNumbers)->get()->keyBy('po_number');
+
+            $newOrders = [];
             foreach ($validated['rows'] as $row) {
-                $order = CuttingOrder::firstOrCreate(
-                    ['po_number' => $row['po_number']],
-                    [
-                        'line' => $row['line'] ?? null,
-                        'style' => $row['style'],
-                        'buyer' => $row['buyer'] ?? null,
-                        'color' => $row['color'] ?? null,
-                        'target_pcs' => $row['plan_qty_pcs'],
-                        'status' => 'active',
-                    ]
-                );
+                $po = $row['po_number'];
+                if ($existingOrders->has($po) || isset($newOrders[$po])) {
+                    continue;
+                }
+                $newOrders[$po] = [
+                    'po_number' => $po,
+                    'line' => $row['line'] ?? null,
+                    'style' => $row['style'],
+                    'buyer' => $row['buyer'] ?? null,
+                    'color' => $row['color'] ?? null,
+                    'target_pcs' => (int) $row['plan_qty_pcs'],
+                    'status' => 'active',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
 
-                CutPlan::updateOrCreate(
-                    [
+            if ($newOrders !== []) {
+                foreach (array_chunk(array_values($newOrders), 100) as $chunk) {
+                    CuttingOrder::insertOrIgnore($chunk);
+                }
+                $existingOrders = CuttingOrder::whereIn('po_number', $poNumbers)->get()->keyBy('po_number');
+            }
+
+            // 2) Batch-resolve existing CutPlans for this date+shift
+            $existingPlans = CutPlan::where('plan_date', $validated['plan_date'])
+                ->where('shift_id', $defaultShiftId)
+                ->get()
+                ->keyBy(fn ($p) => $p->po_number.'|'.$p->style);
+
+            $toInsert = [];
+            $inserted = 0;
+
+            foreach ($validated['rows'] as $row) {
+                $order = $existingOrders->get($row['po_number']);
+                $payload = [
+                    'cutting_order_id' => $order?->id,
+                    'line' => $row['line'] ?? $order?->line,
+                    'buyer' => $row['buyer'] ?? $order?->buyer,
+                    'alloc' => $row['alloc'] ?? null,
+                    'product_type' => $row['product_type'] ?? null,
+                    'color' => $row['color'] ?? $order?->color,
+                    'special_process' => $row['special_process'] ?? null,
+                    'order_qty' => (int) ($row['order_qty'] ?? 0),
+                    'to_cut_qty' => (int) ($row['to_cut_qty'] ?? 0),
+                    'cumm_cut_qty' => (int) ($row['cumm_cut_qty'] ?? 0),
+                    'plan_qty_yds' => (float) ($row['plan_qty_yds'] ?? $row['plan_qty_pcs']),
+                    'plan_qty_pcs' => (int) $row['plan_qty_pcs'],
+                    'pcd_date' => $row['pcd_date'] ?? null,
+                    'delivery_date' => $row['delivery_date'] ?? null,
+                    'delivery_status' => $row['delivery_status'] ?? null,
+                    'need_fuse' => (bool) ($row['need_fuse'] ?? false),
+                    'need_repinning' => (bool) ($row['need_repinning'] ?? false),
+                    'panels' => $row['panels'] ?? null,
+                    'status' => $row['status'] ?? 'running',
+                    'notes' => $row['notes'] ?? null,
+                    'created_by' => $userId,
+                ];
+
+                $key = $row['po_number'].'|'.$row['style'];
+                if ($existingPlans->has($key)) {
+                    $existingPlans->get($key)->update($payload);
+                } else {
+                    $toInsert[$key] = [
+                        ...$payload,
                         'plan_date' => $validated['plan_date'],
                         'shift_id' => $defaultShiftId,
                         'po_number' => $row['po_number'],
                         'style' => $row['style'],
-                    ],
-                    [
-                        'cutting_order_id' => $order->id,
-                        'line' => $row['line'] ?? $order->line,
-                        'buyer' => $row['buyer'] ?? $order->buyer,
-                        'alloc' => $row['alloc'] ?? null,
-                        'product_type' => $row['product_type'] ?? null,
-                        'color' => $row['color'] ?? $order->color,
-                        'special_process' => $row['special_process'] ?? null,
-                        'order_qty' => (int) ($row['order_qty'] ?? 0),
-                        'to_cut_qty' => (int) ($row['to_cut_qty'] ?? 0),
-                        'cumm_cut_qty' => (int) ($row['cumm_cut_qty'] ?? 0),
-                        'plan_qty_yds' => (float) ($row['plan_qty_yds'] ?? $row['plan_qty_pcs']),
-                        'plan_qty_pcs' => (int) $row['plan_qty_pcs'],
-                        'pcd_date' => $row['pcd_date'] ?? null,
-                        'delivery_date' => $row['delivery_date'] ?? null,
-                        'delivery_status' => $row['delivery_status'] ?? null,
-                        'need_fuse' => (bool) ($row['need_fuse'] ?? false),
-                        'need_repinning' => (bool) ($row['need_repinning'] ?? false),
-                        'panels' => $row['panels'] ?? null,
-                        'status' => $row['status'] ?? 'running',
-                        'notes' => $row['notes'] ?? null,
-                        'created_by' => $request->user()->id,
-                    ]
-                );
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
                 $inserted++;
+            }
+
+            if ($toInsert !== []) {
+                foreach (array_chunk(array_values($toInsert), 100) as $chunk) {
+                    CutPlan::insert($chunk);
+                }
             }
 
             return $inserted;
