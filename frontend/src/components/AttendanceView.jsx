@@ -707,21 +707,24 @@ export default function AttendanceView({
                     setMsg('');
                     setErr('');
                   }}
+                  style={isSelected ? { backgroundColor: sec.color } : undefined}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                     isSelected
-                      ? 'bg-[#192344] text-white shadow-xs'
+                      ? 'text-white shadow-xs'
                       : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300 hover:bg-white'
                   }`}
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: sec.color }}
-                  />
+                  {!isSelected && (
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: sec.color }}
+                    />
+                  )}
                   <span>{sec.name}</span>
                   {sec.code === 'special_process' && (
                     <span
                       className={`rounded px-1 py-0.5 text-[9px] font-bold ${
-                        isSelected ? 'bg-white/15 text-teal-200' : 'bg-teal-50 text-teal-700'
+                        isSelected ? 'bg-white/20 text-white' : 'bg-teal-50 text-teal-700'
                       }`}
                     >
                       Repinning + C&amp;R
@@ -750,20 +753,23 @@ export default function AttendanceView({
                         setMsg('');
                         setErr('');
                       }}
+                      style={isSelected ? { backgroundColor: sec.color } : undefined}
                       className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                         isSelected
-                          ? 'bg-[#192344] text-white shadow-xs'
+                          ? 'text-white shadow-xs'
                           : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-indigo-300 hover:bg-white'
                       }`}
                     >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: sec.color }}
-                      />
+                      {!isSelected && (
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: sec.color }}
+                        />
+                      )}
                       <span>{sec.name}</span>
                       <span
                         className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                          isSelected ? 'bg-white/15 text-sky-200' : 'bg-indigo-50 text-indigo-700'
+                          isSelected ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700'
                         }`}
                       >
                         Indirect Staff
