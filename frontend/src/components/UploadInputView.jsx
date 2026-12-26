@@ -512,20 +512,20 @@ export default function UploadInputView({
     }
   };
 
-  // Non-leader accounts (Admin / Viewer) see a clean notice without locked section buttons
-  if (user.role !== 'leader') {
+  // Non-leader / non-manager accounts (Admin, Attendance Leader) see a clean notice
+  if (user.role !== 'leader' && user.role !== 'manager') {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center shadow-xs">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
           <Lock className="h-6 w-6" />
         </div>
         <h3 className="mt-3 text-base font-bold text-amber-950">
-          {isAdmin ? 'Akun Admin Sistem' : 'Akses Read-Only'}
+          {isAdmin ? 'Akun Admin Sistem' : 'Akses Terbatas'}
         </h3>
         <p className="mt-1 text-xs text-amber-900">
           {isAdmin
             ? 'Admin Sistem hanya mengelola menu Pengaturan (Akun, Role & Sandi) dan tidak dapat menginput atau mengedit data produksi section.'
-            : 'Akun Viewer hanya dapat memantau Dashboard dan Laporan.'}
+            : 'Hanya Petugas Input Cutting yang dapat mengisi output produksi, atau Manager untuk memantau data.'}
         </p>
         {isAdmin && onGoToSettings && (
           <button
@@ -540,9 +540,11 @@ export default function UploadInputView({
     );
   }
 
+  const isReadOnlyManager = user.role === 'manager';
+
   return (
     <div className="space-y-5">
-      {/* Unified Section Switcher for Single Petugas Input Cutting (no Shift selector) */}
+      {/* Unified Section Switcher for Petugas Input Cutting & Manager (Read-Only) */}
       <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -550,7 +552,10 @@ export default function UploadInputView({
               Pilih Section Produksi
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
-              <strong className="text-slate-700">{user.name}</strong> — pilih section yang akan diisi, diunggah, atau diedit.
+              <strong className="text-slate-700">{user.name}</strong> —{' '}
+              {isReadOnlyManager
+                ? 'pilih section untuk memantau riwayat upload & rincian output (Mode Lihat).'
+                : 'pilih section yang akan diisi, diunggah, atau diedit.'}
             </p>
           </div>
 
@@ -618,14 +623,15 @@ export default function UploadInputView({
         </div>
       )}
 
-      {!allowed ? (
+      {!allowed && !isReadOnlyManager ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-900">
           Hanya akun <strong>Petugas Input Cutting</strong> yang dapat mengisi atau mengedit data produksi.
         </div>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Left Panel: Upload or Manual Input (linked with Plan Cut!) */}
+            {/* Left Panel: Upload or Manual Input (hidden in Manager Read-Only mode) */}
+            {allowed && (
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-7">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
@@ -1418,15 +1424,21 @@ export default function UploadInputView({
                 </form>
               )}
             </div>
+            )}
 
             {/* Right Panel: Upload History with "Lihat & Edit Isi" + Rollback */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-5">
+            <div
+              className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs ${
+                allowed ? 'lg:col-span-5' : 'lg:col-span-12'
+              }`}
+            >
               <h3 className="text-base font-bold text-slate-900">
                 Riwayat Upload — {activeSection?.name}
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                Klik <strong>Edit Isi</strong> untuk membuka & mengedit baris dari file yang sudah
-                diunggah, atau hapus seluruh batch.
+                {allowed
+                  ? 'Klik Edit Isi untuk membuka & mengedit baris dari file yang sudah diunggah, atau hapus seluruh batch.'
+                  : 'Klik Lihat Isi untuk memfilter tabel rincian berdasarkan file yang diunggah (Mode Lihat).'}
               </p>
 
               <div className="mt-4 max-h-96 space-y-2.5 overflow-y-auto pr-1">
@@ -1468,7 +1480,7 @@ export default function UploadInputView({
                             }`}
                           >
                             <FolderOpen className="h-3 w-3" />
-                            {isSelectedBatch ? 'Dipilih' : 'Edit Isi'}
+                            {isSelectedBatch ? 'Dipilih' : allowed ? 'Edit Isi' : 'Lihat Isi'}
                           </button>
 
                           {canManageSection(b.section_id) && (
@@ -1500,8 +1512,9 @@ export default function UploadInputView({
                     : `Data ${activeSection?.name} Terunggah (${prodDate})`}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Klik tombol <strong>Edit</strong> pada baris mana pun untuk memperbaiki qty, No.
-                  LOT, panel, atau catatan defect.
+                  {allowed
+                    ? 'Klik tombol Edit pada baris mana pun untuk memperbaiki qty, No. LOT, panel, atau catatan defect.'
+                    : 'Menampilkan seluruh rincian output section pada tanggal/batch terpilih (Mode Lihat).'}
                 </p>
               </div>
               {filterBatch && (
@@ -1530,19 +1543,19 @@ export default function UploadInputView({
                       {isSpreading ? 'Layer' : 'Defect'}
                     </th>
                     <th className="px-4 py-2.5">Catatan</th>
-                    <th className="px-4 py-2.5 text-center">Edit / Hapus</th>
+                    {allowed && <th className="px-4 py-2.5 text-center">Edit / Hapus</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loadingLogs ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                      <td colSpan={allowed ? 8 : 7} className="py-8 text-center text-slate-400">
                         Memuat data section...
                       </td>
                     </tr>
                   ) : sectionLogs.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                      <td colSpan={allowed ? 8 : 7} className="py-8 text-center text-slate-400">
                         Belum ada data {activeSection?.name} untuk tanggal/batch ini.
                       </td>
                     </tr>
@@ -1607,26 +1620,28 @@ export default function UploadInputView({
                           )}
                           <span className="truncate">{row.defect_note || '-'}</span>
                         </td>
-                        <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setEditingLog(row)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteRow(row)}
-                              className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
-                              title="Hapus baris"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
+                        {allowed && (
+                          <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setEditingLog(row)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteRow(row)}
+                                className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                                title="Hapus baris"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))
                   )}
