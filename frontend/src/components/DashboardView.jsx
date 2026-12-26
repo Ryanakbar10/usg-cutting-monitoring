@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
   Shirt,
   Tag,
   Truck,
+  Users,
 } from 'lucide-react';
 import {
   Area,
@@ -24,7 +26,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatNumberID, formatPercentID } from '../utils/formatters';
+import api from '../api/client';
+import { formatDateID, formatNumberID, formatPercentID } from '../utils/formatters';
+import AttendanceChartCard from './AttendanceChartCard';
 
 export function getSectionIcon(code) {
   switch (code) {
@@ -60,11 +64,43 @@ function formatYAxis(val) {
 export default function DashboardView({
   data,
   loading,
+  selectedDate,
   range,
   onRangeChange,
   onSelectSectionDetail,
+  onGoToAttendance,
   tvMode = false,
 }) {
+  const [chartMode, setChartMode] = useState('production'); // 'production' | 'attendance'
+  const [attScope, setAttScope] = useState('all'); // 'all' | 'direct' | 'indirect'
+  const [attUnit, setAttUnit] = useState('count'); // 'count' | 'percent'
+  const [attAnalytics, setAttAnalytics] = useState(null);
+  const [loadingAtt, setLoadingAtt] = useState(false);
+
+  useEffect(() => {
+    if (chartMode !== 'attendance') return;
+    let cancelled = false;
+    setLoadingAtt(true);
+    api
+      .get('/attendance/analytics', {
+        params: {
+          date: selectedDate || data?.date,
+          scope: attScope,
+        },
+      })
+      .then((res) => {
+        if (!cancelled) setAttAnalytics(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setAttAnalytics(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAtt(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chartMode, selectedDate, data?.date, attScope]);
 
   if (loading && !data) {
     return (
@@ -200,7 +236,7 @@ export default function DashboardView({
             : 'gap-4 sm:gap-5 xl:grid-cols-12'
         }`}
       >
-        {/* Left: Grafik Perkembangan Produksi */}
+        {/* Left: Grafik Perkembangan Produksi / Grafik Absensi (Switcher Opsi 1) */}
         <div
           className={`rounded-2xl border border-slate-200/70 bg-white shadow-xs ${
             tvMode
@@ -209,106 +245,202 @@ export default function DashboardView({
           }`}
         >
           <div className={`flex shrink-0 flex-wrap items-center justify-between gap-2 ${tvMode ? 'mb-2' : 'mb-4'}`}>
-            <div className="flex items-center gap-2">
-              <BarChart2 className={tvMode ? 'h-4 w-4 text-[#1E3A8A]' : 'h-5 w-5 text-[#1E3A8A]'} />
-              <h3 className={`font-bold text-slate-900 ${tvMode ? 'text-sm' : 'text-base'}`}>
-                Grafik Perkembangan Produksi
-              </h3>
-            </div>
-
-            <div className="inline-flex rounded-xl bg-slate-100 p-1">
-              {[
-                { key: 'today', label: 'Hari Ini' },
-                { key: '7d', label: '7 Hari' },
-                { key: '30d', label: '30 Hari' },
-              ].map((btn) => (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Produksi | Absensi Switcher */}
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
                 <button
-                  key={btn.key}
                   type="button"
-                  onClick={() => onRangeChange(btn.key)}
-                  className={`rounded-lg font-semibold transition ${
-                    tvMode ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
+                  onClick={() => setChartMode('production')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg font-bold transition ${
+                    tvMode ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
                   } ${
-                    range === btn.key
-                      ? 'bg-[#2F5BE0] text-white shadow-xs'
+                    chartMode === 'production'
+                      ? 'bg-[#192344] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {btn.label}
+                  <BarChart2 className="h-3.5 w-3.5" />
+                  Produksi
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setChartMode('attendance')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg font-bold transition ${
+                    tvMode ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+                  } ${
+                    chartMode === 'attendance'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  Absensi
+                </button>
+              </div>
+
+              {!tvMode && (
+                <h3 className="hidden text-sm font-bold text-slate-800 sm:block">
+                  {chartMode === 'production'
+                    ? 'Perkembangan Produksi'
+                    : 'Grafik Absensi (Tgl 1–31)'}
+                </h3>
+              )}
             </div>
-          </div>
 
-          <div className={`w-full ${tvMode ? 'min-h-[180px] flex-1' : 'h-60 sm:h-72'}`}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartPoints} margin={{ top: 10, right: 16, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: '#64748B' }}
-                  axisLine={{ stroke: '#CBD5E1' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={formatYAxis}
-                  tick={{ fontSize: 11, fill: '#64748B' }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={42}
-                />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '12px',
-                    border: '1px solid #E2E8F0',
-                    boxShadow: '0 8px 24px rgba(15,23,42,0.08)',
-                    fontSize: '12px',
-                  }}
-                  formatter={(value, name) => {
-                    const sec = chartSeries.find((s) => s.name === name);
-                    return [`${formatNumberID(value)} ${sec?.unit || 'Pcs'}`, name];
-                  }}
-                />
-                {chartSeries.map((serie) => (
-                  <Line
-                    key={serie.code}
-                    type="monotone"
-                    dataKey={serie.code}
-                    name={serie.name}
-                    stroke={serie.color}
-                    strokeWidth={2.2}
-                    dot={{ r: 3, strokeWidth: 1.5, fill: serie.color }}
-                    activeDot={{ r: 5 }}
-                  />
+            {chartMode === 'production' ? (
+              <div className="inline-flex rounded-xl bg-slate-100 p-1">
+                {[
+                  { key: 'today', label: 'Hari Ini' },
+                  { key: '7d', label: '7 Hari' },
+                  { key: '30d', label: '30 Hari' },
+                ].map((btn) => (
+                  <button
+                    key={btn.key}
+                    type="button"
+                    onClick={() => onRangeChange(btn.key)}
+                    className={`rounded-lg font-semibold transition ${
+                      tvMode ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
+                    } ${
+                      range === btn.key
+                        ? 'bg-[#2F5BE0] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {btn.label}
+                  </button>
                 ))}
-              </LineChart>
-            </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
+                  {[
+                    { key: 'all', label: 'Semua' },
+                    { key: 'direct', label: 'Direct' },
+                    { key: 'indirect', label: 'Indirect' },
+                  ].map((sc) => (
+                    <button
+                      key={sc.key}
+                      type="button"
+                      onClick={() => setAttScope(sc.key)}
+                      className={`rounded-lg font-semibold transition ${
+                        tvMode ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+                      } ${
+                        attScope === sc.key
+                          ? 'bg-[#2F5BE0] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
+                  {[
+                    { key: 'count', label: 'Org' },
+                    { key: 'percent', label: '%' },
+                  ].map((u) => (
+                    <button
+                      key={u.key}
+                      type="button"
+                      onClick={() => setAttUnit(u.key)}
+                      className={`rounded-lg font-bold transition ${
+                        tvMode ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+                      } ${
+                        attUnit === u.key
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Custom Legend matching Mockup */}
-          <div
-            className={`flex shrink-0 flex-wrap items-center justify-center border-t border-slate-100 ${
-              tvMode ? 'mt-1.5 gap-x-3 gap-y-1 pt-2' : 'mt-3 gap-x-4 gap-y-1.5 pt-3'
-            }`}
-          >
-            {chartSeries.map((serie) => (
+          {chartMode === 'production' ? (
+            <>
+              <div className={`w-full ${tvMode ? 'min-h-[180px] flex-1' : 'h-60 sm:h-72'}`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartPoints} margin={{ top: 10, right: 16, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 11, fill: '#64748B' }}
+                      axisLine={{ stroke: '#CBD5E1' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={formatYAxis}
+                      tick={{ fontSize: 11, fill: '#64748B' }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={42}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: '12px',
+                        border: '1px solid #E2E8F0',
+                        boxShadow: '0 8px 24px rgba(15,23,42,0.08)',
+                        fontSize: '12px',
+                      }}
+                      formatter={(value, name) => {
+                        const sec = chartSeries.find((s) => s.name === name);
+                        return [`${formatNumberID(value)} ${sec?.unit || 'Pcs'}`, name];
+                      }}
+                    />
+                    {chartSeries.map((serie) => (
+                      <Line
+                        key={serie.code}
+                        type="monotone"
+                        dataKey={serie.code}
+                        name={serie.name}
+                        stroke={serie.color}
+                        strokeWidth={2.2}
+                        dot={{ r: 3, strokeWidth: 1.5, fill: serie.color }}
+                        activeDot={{ r: 5 }}
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Custom Legend matching Mockup */}
               <div
-                key={serie.code}
-                className={`flex items-center gap-1.5 text-slate-600 ${
-                  tvMode ? 'text-[11px]' : 'text-xs'
+                className={`flex shrink-0 flex-wrap items-center justify-center border-t border-slate-100 ${
+                  tvMode ? 'mt-1.5 gap-x-3 gap-y-1 pt-2' : 'mt-3 gap-x-4 gap-y-1.5 pt-3'
                 }`}
               >
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: serie.color }}
-                />
-                <span>{serie.name}</span>
+                {chartSeries.map((serie) => (
+                  <div
+                    key={serie.code}
+                    className={`flex items-center gap-1.5 text-slate-600 ${
+                      tvMode ? 'text-[11px]' : 'text-xs'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: serie.color }}
+                    />
+                    <span>{serie.name}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          ) : (
+            <AttendanceChartCard
+              analytics={attAnalytics}
+              loading={loadingAtt}
+              unitMode={attUnit}
+              tvMode={tvMode}
+              heightClass="h-60 sm:h-72"
+            />
+          )}
         </div>
 
-        {/* Right: Ringkasan Produksi */}
+        {/* Right: Ringkasan Produksi / Ringkasan Kehadiran */}
         <div
           className={`rounded-2xl border border-slate-200/70 bg-white shadow-xs ${
             tvMode
@@ -316,11 +448,27 @@ export default function DashboardView({
               : 'p-4 sm:p-5 xl:col-span-5'
           }`}
         >
-          <div className={`flex shrink-0 items-center gap-2 ${tvMode ? 'mb-2' : 'mb-4'}`}>
-            <ListChecks className={tvMode ? 'h-4 w-4 text-[#1E3A8A]' : 'h-5 w-5 text-[#1E3A8A]'} />
-            <h3 className={`font-bold text-slate-900 ${tvMode ? 'text-sm' : 'text-base'}`}>
-              Ringkasan Produksi
-            </h3>
+          <div className={`flex shrink-0 items-center justify-between gap-2 ${tvMode ? 'mb-2' : 'mb-4'}`}>
+            <div className="flex items-center gap-2">
+              {chartMode === 'production' ? (
+                <ListChecks className={tvMode ? 'h-4 w-4 text-[#1E3A8A]' : 'h-5 w-5 text-[#1E3A8A]'} />
+              ) : (
+                <Users className={tvMode ? 'h-4 w-4 text-emerald-600' : 'h-5 w-5 text-emerald-600'} />
+              )}
+              <h3 className={`font-bold text-slate-900 ${tvMode ? 'text-sm' : 'text-base'}`}>
+                {chartMode === 'production' ? 'Ringkasan Produksi' : 'Ringkasan Kehadiran'}
+              </h3>
+            </div>
+
+            {chartMode === 'attendance' && !tvMode && onGoToAttendance && (
+              <button
+                type="button"
+                onClick={onGoToAttendance}
+                className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100"
+              >
+                Buka Absensi →
+              </button>
+            )}
           </div>
 
           <div
@@ -330,69 +478,141 @@ export default function DashboardView({
                 : '-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0'
             }
           >
-            <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[420px] text-xs'}`}>
-              <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
-                  <th className={tvMode ? 'pb-1.5' : 'pb-2.5'}>Proses</th>
-                  <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} text-right`}>Jumlah Aktual</th>
-                  <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} text-right`}>Target</th>
-                  <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} pl-2 text-right`}>Pencapaian</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/80">
-                {summary.map((row) => {
-                  const Icon = getSectionIcon(row.code);
-                  const barWidth = Math.min(100, Math.max(0, row.achievement_pct));
-                  const rowPad = tvMode ? 'py-1.5' : 'py-2.5';
-                  return (
-                    <tr key={row.section_id} className="hover:bg-slate-50/80">
-                      <td className={`${rowPad} pr-2`}>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`flex shrink-0 items-center justify-center rounded-md ${
-                              tvMode ? 'h-5 w-5' : 'h-6 w-6'
-                            }`}
-                            style={{
-                              backgroundColor: `${row.color}1A`,
-                              color: row.color,
-                            }}
-                          >
-                            <Icon className={tvMode ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
-                          </span>
-                          <span className="truncate font-medium text-slate-700">{row.name}</span>
-                        </div>
-                      </td>
-                      <td className={`${rowPad} text-right font-semibold whitespace-nowrap text-slate-900`}>
-                        {formatNumberID(row.actual)} {row.unit}
-                      </td>
-                      <td className={`${rowPad} text-right whitespace-nowrap text-slate-500`}>
-                        {row.target > 0 ? `${formatNumberID(row.target)} ${row.unit}` : '-'}
-                      </td>
-                      <td className={`${rowPad} pl-2`}>
-                        <div className="flex items-center justify-end gap-1.5">
-                          <div
-                            className={`overflow-hidden rounded-full bg-slate-100 ${
-                              tvMode ? 'h-1.5 w-12 xl:w-14' : 'h-2 w-16'
-                            }`}
-                          >
-                            <div
-                              className="h-full rounded-full transition-all"
+            {chartMode === 'production' ? (
+              <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[420px] text-xs'}`}>
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
+                    <th className={tvMode ? 'pb-1.5' : 'pb-2.5'}>Proses</th>
+                    <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} text-right`}>Jumlah Aktual</th>
+                    <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} text-right`}>Target</th>
+                    <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} pl-2 text-right`}>Pencapaian</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100/80">
+                  {summary.map((row) => {
+                    const Icon = getSectionIcon(row.code);
+                    const barWidth = Math.min(100, Math.max(0, row.achievement_pct));
+                    const rowPad = tvMode ? 'py-1.5' : 'py-2.5';
+                    return (
+                      <tr key={row.section_id} className="hover:bg-slate-50/80">
+                        <td className={`${rowPad} pr-2`}>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`flex shrink-0 items-center justify-center rounded-md ${
+                                tvMode ? 'h-5 w-5' : 'h-6 w-6'
+                              }`}
                               style={{
-                                width: `${barWidth}%`,
-                                backgroundColor: row.color,
+                                backgroundColor: `${row.color}1A`,
+                                color: row.color,
                               }}
-                            />
+                            >
+                              <Icon className={tvMode ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+                            </span>
+                            <span className="truncate font-medium text-slate-700">{row.name}</span>
                           </div>
-                          <span className="w-10 text-right font-bold text-slate-700">
-                            {formatPercentID(row.achievement_pct)}
-                          </span>
-                        </div>
-                      </td>
+                        </td>
+                        <td className={`${rowPad} text-right font-semibold whitespace-nowrap text-slate-900`}>
+                          {formatNumberID(row.actual)} {row.unit}
+                        </td>
+                        <td className={`${rowPad} text-right whitespace-nowrap text-slate-500`}>
+                          {row.target > 0 ? `${formatNumberID(row.target)} ${row.unit}` : '-'}
+                        </td>
+                        <td className={`${rowPad} pl-2`}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <div
+                              className={`overflow-hidden rounded-full bg-slate-100 ${
+                                tvMode ? 'h-1.5 w-12 xl:w-14' : 'h-2 w-16'
+                              }`}
+                            >
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{
+                                  width: `${barWidth}%`,
+                                  backgroundColor: row.color,
+                                }}
+                              />
+                            </div>
+                            <span className="w-10 text-right font-bold text-slate-700">
+                              {formatPercentID(row.achievement_pct)}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <div>
+                <p className="mb-2 text-[11px] text-slate-500">
+                  Kehadiran tanggal <strong>{formatDateID(selectedDate || data?.date)}</strong> (8 Tim Direct &amp; Indirect)
+                </p>
+                <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[380px] text-xs'}`}>
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
+                      <th className={tvMode ? 'pb-1.5' : 'pb-2'}>Tim / Section</th>
+                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} text-right`}>Hadir / MP</th>
+                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} text-right`}>Absen</th>
+                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} pl-2 text-right`}>% Hadir</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100/80">
+                    {(attAnalytics?.section_summary || []).map((row) => {
+                      const pct = row.has_today_data ? row.present_pct_today : 0;
+                      const barWidth = Math.min(100, Math.max(0, pct));
+                      const rowPad = tvMode ? 'py-1.5' : 'py-2';
+                      return (
+                        <tr key={row.section_id} className="hover:bg-slate-50/80">
+                          <td className={`${rowPad} pr-2`}>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: row.color }}
+                              />
+                              <span className="truncate font-semibold text-slate-700">{row.name}</span>
+                              {row.staff_group === 'indirect' && (
+                                <span className="rounded bg-indigo-50 px-1 py-0.5 text-[9px] font-bold text-indigo-700">
+                                  Indirect
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className={`${rowPad} text-right font-semibold whitespace-nowrap text-slate-900`}>
+                            {row.has_today_data ? `${row.present_today} / ${row.total_mp}` : `- / ${row.total_mp}`}
+                          </td>
+                          <td className={`${rowPad} text-right whitespace-nowrap`}>
+                            {row.has_today_data ? (
+                              <span className={row.absent_today > 0 ? 'font-bold text-rose-600' : 'text-slate-400'}>
+                                {row.absent_today}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300">-</span>
+                            )}
+                          </td>
+                          <td className={`${rowPad} pl-2`}>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <div
+                                className={`overflow-hidden rounded-full bg-slate-100 ${
+                                  tvMode ? 'h-1.5 w-12' : 'h-2 w-14'
+                                }`}
+                              >
+                                <div
+                                  className="h-full rounded-full bg-emerald-500 transition-all"
+                                  style={{ width: `${barWidth}%` }}
+                                />
+                              </div>
+                              <span className="w-10 text-right font-bold text-slate-700">
+                                {row.has_today_data ? formatPercentID(pct) : '-'}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       </div>

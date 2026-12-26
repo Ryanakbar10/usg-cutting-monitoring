@@ -396,9 +396,11 @@ function AppShell() {
             <DashboardView
               data={dashboardData}
               loading={loadingDash}
+              selectedDate={selectedDate}
               range={range}
               onRangeChange={setRange}
               onSelectSectionDetail={handleOpenSectionDetail}
+              onGoToAttendance={() => setActiveTab('attendance')}
               tvMode={isTvActive}
             />
           </div>

@@ -17,6 +17,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  TrendingUp,
   UploadCloud,
   UserCheck,
   UserPlus,
@@ -27,6 +28,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { exportMonthlyAttendanceExcel } from '../utils/exportAttendanceExcel';
 import { formatDateID, getTodayISO } from '../utils/formatters';
+import AttendanceChartCard from './AttendanceChartCard';
 
 const ATTENDANCE_SECTION_CODES = [
   'spreading',
@@ -184,6 +186,11 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
   const [monthlyData, setMonthlyData] = useState(null);
   const [loadingMonthly, setLoadingMonthly] = useState(false);
 
+  const [chartScope, setChartScope] = useState('all'); // 'all' | 'direct' | 'indirect' | 'section'
+  const [chartUnit, setChartUnit] = useState('count'); // 'count' | 'percent'
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+
   const [operators, setOperators] = useState([]);
   const [loadingOps, setLoadingOps] = useState(false);
   const [opSearch, setOpSearch] = useState('');
@@ -271,11 +278,32 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
     }
   }, [activeSection]);
 
+  const fetchAnalytics = useCallback(async () => {
+    setLoadingAnalytics(true);
+    try {
+      const params = {
+        month: selectedMonth,
+        date: selectedDate,
+        scope: chartScope === 'section' ? 'all' : chartScope,
+      };
+      if (chartScope === 'section' && activeSection?.id) {
+        params.section_id = activeSection.id;
+      }
+      const res = await api.get('/attendance/analytics', { params });
+      setAnalyticsData(res.data);
+    } catch {
+      setAnalyticsData(null);
+    } finally {
+      setLoadingAnalytics(false);
+    }
+  }, [selectedMonth, selectedDate, chartScope, activeSection]);
+
   useEffect(() => {
     if (subTab === 'daily') fetchDaily();
     if (subTab === 'monthly') fetchMonthly();
+    if (subTab === 'chart') fetchAnalytics();
     if (subTab === 'operators') fetchOperators();
-  }, [subTab, fetchDaily, fetchMonthly, fetchOperators]);
+  }, [subTab, fetchDaily, fetchMonthly, fetchAnalytics, fetchOperators]);
 
   const handleStatusToggle = (operatorId, code) => {
     if (!canEditActive) return;
@@ -556,6 +584,7 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
           {[
             { id: 'daily', label: 'Absensi Harian', icon: UserCheck },
             { id: 'monthly', label: 'Rekap Bulanan (1–31)', icon: CalendarDays },
+            { id: 'chart', label: 'Grafik Absensi', icon: TrendingUp },
             { id: 'operators', label: 'Daftar Operator', icon: Users },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1157,7 +1186,180 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
         </div>
       )}
 
-      {/* ==================== TAB 3: MASTER DAFTAR OPERATOR ==================== */}
+      {/* ==================== TAB 3: GRAFIK ABSENSI ==================== */}
+      {subTab === 'chart' && (
+        <div className="space-y-4">
+          {/* Controls Bar */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonthISO(m, -1))}
+                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="min-w-[130px] px-2 text-center text-xs font-bold text-slate-800">
+                  {formatMonthLabel(selectedMonth)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonthISO(m, 1))}
+                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-0.5">
+                {[
+                  { key: 'all', label: 'Semua Tim' },
+                  { key: 'direct', label: 'Direct Staff' },
+                  { key: 'indirect', label: 'Indirect Staff' },
+                  { key: 'section', label: `Tim: ${activeSection?.name || '-'}` },
+                ].map((sc) => (
+                  <button
+                    key={sc.key}
+                    type="button"
+                    onClick={() => setChartScope(sc.key)}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                      chartScope === sc.key
+                        ? 'bg-[#2F5BE0] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="inline-flex self-start rounded-xl bg-slate-100 p-0.5 lg:self-auto">
+              {[
+                { key: 'count', label: 'Jumlah (Org)' },
+                { key: 'percent', label: 'Persentase (%)' },
+              ].map((u) => (
+                <button
+                  key={u.key}
+                  type="button"
+                  onClick={() => setChartUnit(u.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    chartUnit === u.key
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 4 KPI Strip */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-slate-500">Total Manpower Aktif</p>
+              <p className="mt-1 text-2xl font-extrabold text-slate-900">
+                {analyticsData?.kpi?.total_mp ?? 0}{' '}
+                <span className="text-xs font-semibold text-slate-400">Org</span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {analyticsData?.kpi?.recorded_days ?? 0} hari tercatat bulan ini
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-emerald-700">Rata-rata Present / Total MP</p>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                {analyticsData?.kpi?.avg_present_pct ?? 0}%
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                Rata-rata {analyticsData?.kpi?.avg_present ?? 0} org hadir / hari
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-rose-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-rose-700">Rata-rata Total Absensi</p>
+              <p className="mt-1 text-2xl font-extrabold text-rose-600">
+                {analyticsData?.kpi?.avg_total_absent ?? 0}{' '}
+                <span className="text-xs font-semibold text-rose-400">Org/hr</span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {analyticsData?.kpi?.avg_total_absent_pct ?? 0}% dari Total MP (semua kode)
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-amber-700">Absen − (H2 + SL)</p>
+              <p className="mt-1 text-2xl font-extrabold text-amber-600">
+                {analyticsData?.kpi?.avg_controlled_absent ?? 0}{' '}
+                <span className="text-xs font-semibold text-amber-400">Org/hr</span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {analyticsData?.kpi?.avg_controlled_absent_pct ?? 0}% (tanpa Melahirkan &amp; Sakit Lama)
+              </p>
+            </div>
+          </div>
+
+          {/* Main 3-Curve Line Chart */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Grafik Tren Kehadiran &amp; Absensi — {formatMonthLabel(selectedMonth)}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Perbandingan harian: <strong>Present / Total MP</strong>,{' '}
+                  <strong>Total Absensi</strong>, dan <strong>Total Absen − (Cuti H2 + Sakit Lama)</strong>.
+                </p>
+              </div>
+            </div>
+
+            <AttendanceChartCard
+              analytics={analyticsData}
+              loading={loadingAnalytics}
+              unitMode={chartUnit}
+              heightClass="h-72 sm:h-80"
+            />
+          </div>
+
+          {/* Breakdown of Absence Causes for the Month */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <h3 className="text-sm font-bold text-slate-900">
+              Komposisi Penyebab Tidak Hadir — {formatMonthLabel(selectedMonth)}
+            </h3>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Total akumulasi hari-orang tidak hadir berdasarkan kode keterangan resmi PT USG.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+              {STATUS_OPTIONS.filter((s) => s.code !== 'H').map((opt) => {
+                const val = Number(analyticsData?.kpi?.totals_by_code?.[opt.code] || 0);
+                const isLongTerm = opt.code === 'H2' || opt.code === 'SL';
+                return (
+                  <div
+                    key={opt.code}
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${opt.badgeCls}`}>
+                        {opt.code}
+                      </span>
+                      {isLongTerm && (
+                        <span className="text-[9px] font-semibold text-slate-400">Jangka Pjg</span>
+                      )}
+                    </div>
+                    <p className="mt-2 text-xl font-extrabold text-slate-900">{val}</p>
+                    <p className="truncate text-[10px] font-medium text-slate-500">{opt.label}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 4: MASTER DAFTAR OPERATOR ==================== */}
       {subTab === 'operators' && (
         <div className="space-y-4">
           {canEditActive && (
