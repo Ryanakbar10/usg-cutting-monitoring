@@ -630,33 +630,24 @@ export default function AttendanceView({
           })}
         </div>
 
-        {/* Access Status / Quick Login */}
-        <div className="flex flex-wrap items-center gap-2">
-          {!user ? (
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Login Leader Section untuk Absensi
-            </button>
-          ) : canEditActive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {isAdmin
-                ? 'Admin — Akses Penuh Semua Section'
-                : `Leader Absensi — ${activeSection?.name || ''}`}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              <Lock className="h-3.5 w-3.5" />
-              {isAttendanceLeader
-                ? `Mode Lihat — Akses edit khusus section Anda`
-                : 'Mode Lihat — Login Leader Section untuk mengisi absensi'}
-            </span>
-          )}
-        </div>
+        {/* Access Status Badge (when signed in) */}
+        {user && (
+          <div className="flex flex-wrap items-center gap-2">
+            {canEditActive ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {isAdmin
+                  ? 'Admin — Akses Penuh Semua Section'
+                  : `Leader Absensi — ${activeSection?.name || ''}`}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                <Lock className="h-3.5 w-3.5" />
+                Mode Lihat
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Revisi #1: Clear Login Required Banner when not signed in (or non-leader role) */}
