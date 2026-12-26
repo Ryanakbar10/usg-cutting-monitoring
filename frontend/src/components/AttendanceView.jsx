@@ -1089,9 +1089,6 @@ export default function AttendanceView({
                     { key: 'all', label: 'Semua Tim' },
                     { key: 'direct', label: 'Direct Staff' },
                     { key: 'indirect', label: 'Indirect Staff' },
-                    ...(canViewFullAttendance
-                      ? [{ key: 'section', label: `Tim: ${activeSection?.name || '-'}` }]
-                      : []),
                   ].map((sc) => (
                     <button
                       key={sc.key}

@@ -269,7 +269,7 @@ export default function DashboardView({
                     tvMode ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
                   } ${
                     chartMode === 'attendance'
-                      ? 'bg-emerald-600 text-white shadow-xs'
+                      ? 'bg-[#192344] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >

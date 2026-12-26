@@ -92,6 +92,7 @@ function AppShell() {
   const [selectedDate, setSelectedDate] = useState(getTodayISO());
   const [attendanceJumpDate, setAttendanceJumpDate] = useState(null);
   const [attendanceJumpSectionId, setAttendanceJumpSectionId] = useState(null);
+  const [managerUploadTab, setManagerUploadTab] = useState('cutting'); // 'cutting' | 'plancut'
   const [range, setRange] = useState('today');
   const [focusedSectionId, setFocusedSectionId] = useState(null);
   const [focusedPlanCut, setFocusedPlanCut] = useState(null);
@@ -194,8 +195,8 @@ function AppShell() {
           }
         : user?.role === 'manager'
           ? {
-              title: 'Plan Cut & Target WIP (Mode Lihat)',
-              subtitle: 'Pantau Jadwal Potong Harian & Target Bulanan WIP — Cutting Dress 2',
+              title: 'Input Cutting, Plan Cut & WIP (Mode Lihat)',
+              subtitle: 'Pantau Input Output Cutting, Jadwal Plan Cut & Target WIP — Cutting Dress 2',
             }
           : user?.role === 'leader'
             ? {
@@ -427,7 +428,7 @@ function AppShell() {
         )}
 
         {activeTab === 'upload' &&
-          (user?.role === 'ppic' || user?.role === 'manager' ? (
+          (user?.role === 'ppic' ? (
             <PlanCutView
               sections={sections}
               selectedDate={selectedDate}
@@ -435,6 +436,53 @@ function AppShell() {
               onOpenLogin={() => setLoginOpen(true)}
               onDataMutated={fetchDashboard}
             />
+          ) : user?.role === 'manager' ? (
+            <div className="space-y-4">
+              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setManagerUploadTab('cutting')}
+                  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                    managerUploadTab === 'cutting'
+                      ? 'bg-[#2F5BE0] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  Input Output Cutting (Mode Lihat)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManagerUploadTab('plancut')}
+                  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                    managerUploadTab === 'plancut'
+                      ? 'bg-[#2F5BE0] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  Plan Cut &amp; Target WIP (Mode Lihat)
+                </button>
+              </div>
+
+              {managerUploadTab === 'cutting' ? (
+                <UploadInputView
+                  sections={sections}
+                  selectedDate={selectedDate}
+                  initialSectionId={focusedSectionId}
+                  initialPlanCut={focusedPlanCut}
+                  onOpenLogin={() => setLoginOpen(true)}
+                  onGoToSettings={() => setActiveTab('settings')}
+                  onDataMutated={fetchDashboard}
+                />
+              ) : (
+                <PlanCutView
+                  sections={sections}
+                  selectedDate={selectedDate}
+                  onUsePlanInSection={handleUsePlanInSection}
+                  onOpenLogin={() => setLoginOpen(true)}
+                  onDataMutated={fetchDashboard}
+                />
+              )}
+            </div>
           ) : (
             <UploadInputView
               sections={sections}
