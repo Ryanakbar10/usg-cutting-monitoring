@@ -326,12 +326,17 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={!monthlyData?.rows?.length}
+            title={
+              !monthlyData?.rows?.length
+                ? 'Tambahkan minimal 1 operator terlebih dahulu untuk preview PDF'
+                : 'Lihat tampilan PDF sebelum mengunduh'
+            }
             onClick={handleOpenPdfPreview}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Eye className="h-3.5 w-3.5" />
             Preview PDF
@@ -340,8 +345,13 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           <button
             type="button"
             disabled={!monthlyData?.rows?.length}
+            title={
+              !monthlyData?.rows?.length
+                ? 'Tambahkan minimal 1 operator terlebih dahulu untuk download PDF'
+                : 'Unduh file PDF resmi Daftar Absensi Operator'
+            }
             onClick={() => downloadAttendancePdf(monthlyData)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileText className="h-3.5 w-3.5" />
             Download PDF
@@ -350,8 +360,13 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           <button
             type="button"
             disabled={!monthlyData?.rows?.length}
+            title={
+              !monthlyData?.rows?.length
+                ? 'Tambahkan minimal 1 operator terlebih dahulu untuk export Excel'
+                : 'Unduh file Excel (.xlsx)'
+            }
             onClick={() => exportMonthlyAttendanceExcel(monthlyData)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Export Excel

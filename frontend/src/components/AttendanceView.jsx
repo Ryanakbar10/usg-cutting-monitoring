@@ -656,18 +656,6 @@ export default function AttendanceView({
         </div>
       )}
 
-      {/* Notice only when signed in as non-attendance role (e.g. PPIC / Petugas Input Cutting) */}
-      {user && !canManageAnyAttendance && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-          <Lock className="h-4 w-4 shrink-0 text-slate-400" />
-          <span>
-            Anda login sebagai <strong>{user.name}</strong> (menampilkan <strong>Grafik Absensi</strong>).
-            Untuk mengisi absensi harian &amp; daftar operator, gunakan akun{' '}
-            <strong>Leader Absensi Section</strong> atau <strong>Admin</strong>.
-          </span>
-        </div>
-      )}
-
       {/* Revisi #2: Section Selector — hidden on Grafik Absensi when logged out (chart already has its own scope controls); Leaders see ONLY their own section */}
       {canManageAnyAttendance && (isAttendanceLeader && activeSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3.5 shadow-xs">

@@ -503,12 +503,12 @@ function AppShell() {
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
         onSuccess={(loggedUser) => {
-          if (loggedUser?.role === 'attendance_leader') {
+          if (loggedUser?.role === 'leader' || loggedUser?.role === 'ppic') {
+            setActiveTab('upload');
+          } else if (loggedUser?.role === 'attendance_leader') {
             setActiveTab('attendance');
           } else if (loggedUser?.role === 'admin') {
-            setActiveTab('settings');
-          } else if (focusedSectionId && loggedUser?.role === 'leader') {
-            setActiveTab('upload');
+            setActiveTab('dashboard');
           }
         }}
       />
