@@ -32,7 +32,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:4'],
-            'role' => ['required', 'in:admin,ppic,leader,attendance_leader,viewer'],
+            'role' => ['required', 'in:admin,ppic,leader,attendance_leader'],
             'section_id' => ['nullable', 'exists:sections,id'],
             'employee_code' => ['nullable', 'string', 'max:50'],
         ]);

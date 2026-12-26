@@ -288,7 +288,7 @@ export default function DashboardView({
             </div>
 
             {chartMode === 'production' ? (
-              <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
                 {[
                   { key: 'today', label: 'Hari Ini' },
                   { key: '7d', label: '7 Hari' },
@@ -299,7 +299,7 @@ export default function DashboardView({
                     type="button"
                     onClick={() => onRangeChange(btn.key)}
                     className={`rounded-lg font-semibold transition ${
-                      tvMode ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
+                      tvMode ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1 text-[11px]'
                     } ${
                       range === btn.key
                         ? 'bg-[#2F5BE0] text-white shadow-xs'
@@ -479,7 +479,7 @@ export default function DashboardView({
             }
           >
             {chartMode === 'production' ? (
-              <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[420px] text-xs'}`}>
+              <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[330px] text-xs'}`}>
                 <thead>
                   <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
                     <th className={tvMode ? 'pb-1.5' : 'pb-2.5'}>Proses</th>
@@ -547,7 +547,7 @@ export default function DashboardView({
                 <p className="mb-2 text-[11px] text-slate-500">
                   Kehadiran tanggal <strong>{formatDateID(selectedDate || data?.date)}</strong> (8 Tim Direct &amp; Indirect)
                 </p>
-                <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[380px] text-xs'}`}>
+                <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[320px] text-xs'}`}>
                   <thead>
                     <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
                       <th className={tvMode ? 'pb-1.5' : 'pb-2'}>Tim / Section</th>

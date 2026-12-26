@@ -174,6 +174,13 @@ function AppShell() {
     setActiveTab('upload');
   };
 
+  // If user logs out while viewing Pengaturan, return cleanly to Dashboard (read-only)
+  useEffect(() => {
+    if (!user && activeTab === 'settings') {
+      setActiveTab('dashboard');
+    }
+  }, [user, activeTab]);
+
   const pageMeta = {
     dashboard: {
       title: 'Production Dashboard',
@@ -260,6 +267,7 @@ function AppShell() {
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          onOpenLogin={() => setLoginOpen(true)}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
         />
@@ -497,6 +505,8 @@ function AppShell() {
         onSuccess={(loggedUser) => {
           if (loggedUser?.role === 'attendance_leader') {
             setActiveTab('attendance');
+          } else if (loggedUser?.role === 'admin') {
+            setActiveTab('settings');
           } else if (focusedSectionId && loggedUser?.role === 'leader') {
             setActiveTab('upload');
           }

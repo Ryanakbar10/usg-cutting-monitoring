@@ -121,18 +121,6 @@ class DatabaseSeeder extends Seeder
         );
 
         User::updateOrCreate(
-            ['email' => 'viewer@usg.co.id'],
-            [
-                'name' => 'Manager Produksi USG',
-                'password' => Hash::make('9000'),
-                'password_lookup' => User::makePasswordLookup('9000'),
-                'role' => 'viewer',
-                'section_id' => null,
-                'employee_code' => 'USG-MGR-001',
-            ]
-        );
-
-        User::updateOrCreate(
             ['email' => 'cutting@usg.co.id'],
             [
                 'name' => 'Petugas Input Cutting',
@@ -211,11 +199,12 @@ class DatabaseSeeder extends Seeder
                 ->update(['section_id' => $specialSec->id]);
         }
 
-        // 3) Remove obsolete split Repinning & Check and Replace attendance leader accounts
+        // 3) Remove obsolete split Repinning & Check and Replace attendance leaders and unused Viewer role
         User::whereIn('email', [
             'leader.repinning@usg.co.id',
             'leader.check_replace@usg.co.id',
         ])->where('role', 'attendance_leader')->delete();
+        User::where('role', 'viewer')->delete();
 
         // 4) Ensure all 8 Leader Absensi accounts exist (6 Direct Cutting + 2 Indirect Staff)
         $leaders = [

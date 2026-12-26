@@ -4,6 +4,7 @@ import {
   CalendarRange,
   ChevronRight,
   LayoutGrid,
+  LogIn,
   LogOut,
   MonitorDown,
   PlusCircle,
@@ -21,6 +22,7 @@ import { usePwaInstall } from '../hooks/usePwaInstall';
 export default function Sidebar({
   activeTab,
   onSelectTab,
+  onOpenLogin,
   mobileOpen = false,
   onCloseMobile,
 }) {
@@ -129,7 +131,22 @@ export default function Sidebar({
               Sistem
             </p>
             <div className="space-y-1.5">
-              {systemItems.map(renderNavButton)}
+              {/* Revisi #4: Pengaturan ONLY shown when logged in; show Login button when logged out */}
+              {user ? (
+                systemItems.map(renderNavButton)
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCloseMobile?.();
+                    onOpenLogin?.();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-300 transition-all hover:bg-blue-500/20 hover:text-white"
+                >
+                  <LogIn className="h-4 w-4 shrink-0 text-blue-300" />
+                  <span>Masuk / Login</span>
+                </button>
+              )}
 
               {/* Install Shortcut to Home Screen (PWA) — inside Sistem; auto-hides when installed */}
               {!isInstalled && (
@@ -185,9 +202,7 @@ export default function Sidebar({
                   ? 'Petugas WIP & Plan Cut'
                   : user.role === 'leader'
                     ? 'Petugas Input Cutting (Semua Section)'
-                    : user.role === 'attendance_leader'
-                      ? `Leader Absensi (${user.section?.name || 'Section'})`
-                      : 'Viewer (Read-Only)'}
+                    : `Leader Absensi (${user.section?.name || 'Section'})`}
             </p>
           </div>
         )}

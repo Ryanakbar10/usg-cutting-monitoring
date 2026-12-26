@@ -249,7 +249,7 @@ export default function SettingsView({
     if (role === 'ppic') return 'WIP & Plan Cut';
     if (role === 'leader') return 'Petugas Input Cutting';
     if (role === 'attendance_leader') return 'Leader Absensi';
-    return 'Viewer';
+    return role || '-';
   };
 
   const eventTypeBadge = (type) => {
@@ -282,7 +282,6 @@ export default function SettingsView({
       return `Absensi Operator — Section ${u.section?.name || '-'}`;
     }
     if (u.role === 'ppic') return 'Kelola Plan Cut Harian & Target Produksi (WIP)';
-    if (u.role === 'viewer') return 'Monitoring Dashboard & Laporan (Read-Only)';
     return 'Pengaturan Sistem';
   };
 
@@ -563,7 +562,6 @@ export default function SettingsView({
               <option value="leader">Petugas Input Cutting (Semua Section)</option>
               <option value="ppic">Petugas WIP &amp; Plan Cut (PPIC)</option>
               <option value="admin">Admin Sistem (Pengaturan Akun)</option>
-              <option value="viewer">Viewer / Management (Read-Only)</option>
             </select>
             {newUser.role === 'attendance_leader' && (
               <select
@@ -626,9 +624,7 @@ export default function SettingsView({
                             ? `Absensi — ${u.section?.name || '-'}`
                             : u.role === 'ppic'
                               ? 'Plan Cut & Target WIP'
-                              : u.role === 'admin'
-                                ? 'Pengaturan Sistem (Non-Section)'
-                                : 'Read-Only'}
+                              : 'Pengaturan Sistem (Non-Section)'}
                       </td>
                       <td className="py-2.5 text-center">
                         <div className="inline-flex items-center gap-1">

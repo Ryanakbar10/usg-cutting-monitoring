@@ -184,7 +184,8 @@ export default function AttendanceView({
     [attendanceSections]
   );
 
-  const [subTab, setSubTab] = useState('daily'); // 'daily' | 'chart' | 'operators'
+  const canManageAnyAttendance = isAdmin || isAttendanceLeader;
+  const [subTab, setSubTab] = useState(canManageAnyAttendance ? 'daily' : 'chart'); // 'daily' | 'chart' | 'operators'
   const [selectedSectionId, setSelectedSectionId] = useState(null);
   const [selectedDate, setSelectedDate] = useState(initialDate || getTodayISO());
   const [selectedMonth, setSelectedMonth] = useState(
@@ -218,17 +219,30 @@ export default function AttendanceView({
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
+  // Revisi #3: Before login (or non-attendance role), show Grafik Absensi only;
+  // once logged in as Leader Absensi / Admin, switch cleanly to Absensi Harian.
+  useEffect(() => {
+    if (!canManageAnyAttendance) {
+      setSubTab('chart');
+    } else if (subTab === 'chart' && !initialDate) {
+      setSubTab('daily');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManageAnyAttendance]);
+
   // Sync jump target when user clicks a specific day from Rekap Bulanan
   useEffect(() => {
     if (initialDate) {
       setSelectedDate(initialDate);
       setSelectedMonth(initialDate.slice(0, 7));
-      setSubTab('daily');
+      if (canManageAnyAttendance) {
+        setSubTab('daily');
+      }
     }
     if (initialSectionId && !isAttendanceLeader) {
       setSelectedSectionId(Number(initialSectionId));
     }
-  }, [initialDate, initialSectionId, isAttendanceLeader]);
+  }, [initialDate, initialSectionId, isAttendanceLeader, canManageAnyAttendance]);
 
   // Auto-select leader's own section & lock chart scope, or first section (Spreading)
   useEffect(() => {
@@ -598,59 +612,51 @@ export default function AttendanceView({
 
   return (
     <div className="space-y-5">
-      {/* Top Sub-Navigation & Auth Access Banner */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'daily', label: 'Absensi Harian', icon: UserCheck },
-            { id: 'chart', label: 'Grafik Absensi', icon: TrendingUp },
-            { id: 'operators', label: 'Daftar Operator', icon: Users },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = subTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setSubTab(tab.id);
-                  setMsg('');
-                  setErr('');
-                }}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                  active
-                    ? 'bg-[#2F5BE0] text-white shadow-xs'
-                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Access Status Badge (when signed in) */}
-        {user && (
-          <div className="flex flex-wrap items-center gap-2">
-            {canEditActive ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {isAdmin
-                  ? 'Admin — Akses Penuh Semua Section'
-                  : `Leader Absensi — ${activeSection?.name || ''}`}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                <Lock className="h-3.5 w-3.5" />
-                Mode Lihat
-              </span>
-            )}
+      {/* Top Sub-Navigation (full 3 tabs ONLY for Leader Absensi / Admin; read-only users see Grafik Absensi) */}
+      {canManageAnyAttendance && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'daily', label: 'Absensi Harian', icon: UserCheck },
+              { id: 'chart', label: 'Grafik Absensi', icon: TrendingUp },
+              { id: 'operators', label: 'Daftar Operator', icon: Users },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = subTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setSubTab(tab.id);
+                    setMsg('');
+                    setErr('');
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[#2F5BE0] text-white shadow-xs'
+                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
-        )}
-      </div>
 
-      {/* Revisi #1: Clear Login Required Banner when not signed in (or non-leader role) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isAdmin
+                ? 'Admin — Akses Penuh Semua Section'
+                : `Leader Absensi — ${activeSection?.name || ''}`}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Revisi #1 & #3: Clear Login Required Banner when not signed in (or non-leader role) */}
       {!user ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
@@ -659,11 +665,12 @@ export default function AttendanceView({
             </div>
             <div>
               <p className="text-xs font-bold text-amber-900">
-                Harus Login Terlebih Dahulu untuk Mengabsenkan Operator
+                Harus Login Terlebih Dahulu untuk Mengisi Absensi &amp; Daftar Operator
               </p>
               <p className="mt-0.5 text-[11px] text-amber-800/90">
-                Saat ini Anda berada dalam <strong>Mode Lihat</strong>. Silakan masuk menggunakan PIN{' '}
-                <strong>Leader Absensi Section</strong> untuk mencentang kehadiran atau mengelola daftar operator.
+                Sebelum login, halaman ini menampilkan <strong>Grafik Absensi</strong> secara
+                read-only. Masuk menggunakan PIN <strong>Leader Absensi Section</strong> untuk
+                membuka Absensi Harian &amp; Daftar Operator tim Anda.
               </p>
             </div>
           </div>
@@ -678,19 +685,19 @@ export default function AttendanceView({
             </button>
           )}
         </div>
-      ) : !canEditActive ? (
+      ) : !canManageAnyAttendance ? (
         <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
           <Lock className="h-4 w-4 shrink-0 text-slate-400" />
           <span>
-            Anda login sebagai <strong>{user.name}</strong> (<strong>Mode Lihat</strong>). Hanya{' '}
-            <strong>Leader Absensi {activeSection?.name || ''}</strong> atau <strong>Admin</strong>{' '}
-            yang dapat mengisi absensi di halaman ini.
+            Anda login sebagai <strong>{user.name}</strong> (menampilkan <strong>Grafik Absensi</strong>).
+            Untuk mengisi absensi harian &amp; daftar operator, gunakan akun{' '}
+            <strong>Leader Absensi Section</strong> atau <strong>Admin</strong>.
           </span>
         </div>
       ) : null}
 
-      {/* Revisi #2: Section Selector — Leaders see ONLY their own section; Admin/Viewer see all 8 teams */}
-      {isAttendanceLeader && activeSection ? (
+      {/* Revisi #2: Section Selector — hidden on Grafik Absensi when logged out (chart already has its own scope controls); Leaders see ONLY their own section */}
+      {canManageAnyAttendance && (isAttendanceLeader && activeSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
             <span
@@ -800,7 +807,7 @@ export default function AttendanceView({
             </div>
           )}
         </div>
-      )}
+      ))}
 
       {/* Feedback Alerts */}
       {msg && (
@@ -1114,7 +1121,9 @@ export default function AttendanceView({
                     { key: 'all', label: 'Semua Tim' },
                     { key: 'direct', label: 'Direct Staff' },
                     { key: 'indirect', label: 'Indirect Staff' },
-                    { key: 'section', label: `Tim: ${activeSection?.name || '-'}` },
+                    ...(canManageAnyAttendance
+                      ? [{ key: 'section', label: `Tim: ${activeSection?.name || '-'}` }]
+                      : []),
                   ].map((sc) => (
                     <button
                       key={sc.key}
