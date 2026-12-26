@@ -45,7 +45,8 @@ function formatTimestampID(iso) {
 }
 
 export default function SettingsView({
-  sections,
+  sections = [],
+  attendanceSections = [],
   darkMode = false,
   onChangeDarkMode,
   textSize = 'normal',
@@ -571,14 +572,13 @@ export default function SettingsView({
                 onChange={(e) => setNewUser({ ...newUser, section_id: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-500"
               >
-                <option value="">-- Pilih Section Absensi --</option>
-                {sections
-                  .filter((s) => s.code !== 'sewing')
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
+                <option value="">-- Pilih Tim / Section Absensi --</option>
+                {(attendanceSections.length > 0 ? attendanceSections : sections).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                    {s.staff_group === 'indirect' ? ' (Indirect Staff)' : ''}
+                  </option>
+                ))}
               </select>
             )}
             <button

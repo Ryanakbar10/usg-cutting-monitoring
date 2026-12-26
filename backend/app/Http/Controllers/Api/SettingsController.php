@@ -23,7 +23,7 @@ class SettingsController extends Controller
         }
 
         return response()->json([
-            'sections' => Section::orderBy('sort_order')->get(),
+            'sections' => Section::where('scope', 'production')->orderBy('sort_order')->get(),
             'shifts' => Shift::orderBy('id')->get(),
         ]);
     }

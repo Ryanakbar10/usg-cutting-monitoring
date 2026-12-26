@@ -7,6 +7,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Section extends Model
 {
+    public const ATTENDANCE_CODES = [
+        'spreading',
+        'cutting',
+        'numbering',
+        'fuse',
+        'special_process',
+        'loading',
+        'preparation',
+        'record',
+    ];
+
+    public const INDIRECT_CODES = [
+        'preparation',
+        'record',
+    ];
+
     protected $fillable = [
         'code',
         'name',
@@ -15,6 +31,7 @@ class Section extends Model
         'color',
         'sort_order',
         'is_active',
+        'scope',
     ];
 
     protected function casts(): array

@@ -148,34 +148,90 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * Idempotently ensures Leader Absensi accounts exist for Spreading through Loading.
-     * Never overwrites passwords of existing accounts.
+     * Idempotently ensures attendance-only teams (Spesial Proses, Preparation, Record)
+     * and Leader Absensi accounts exist, and migrates any Repinning / Check & Replace
+     * attendance data into Spesial Proses. Never overwrites existing passwords.
      */
     public static function seedAttendanceLeaders(?array $sectionsByCode = null): int
     {
-        $sectionsByCode ??= Section::whereIn('code', [
-            'spreading',
-            'cutting',
-            'numbering',
-            'fuse',
-            'repinning',
-            'check_replace',
-            'loading',
-        ])->get()->keyBy('code')->all();
+        // 1) Ensure attendance-only teams exist (scope='attendance', is_active=false so production views ignore them)
+        $attendanceOnlyTeams = [
+            [
+                'code' => 'special_process',
+                'name' => 'Spesial Proses',
+                'subtitle' => 'Gabungan Repinning & Check and Replace (Absensi)',
+                'unit' => 'Pcs',
+                'color' => '#0D9488',
+                'sort_order' => 5,
+                'is_active' => false,
+                'scope' => 'attendance',
+            ],
+            [
+                'code' => 'preparation',
+                'name' => 'Preparation',
+                'subtitle' => 'Indirect Staff — Tim Preparation',
+                'unit' => 'Org',
+                'color' => '#0284C7',
+                'sort_order' => 9,
+                'is_active' => false,
+                'scope' => 'attendance',
+            ],
+            [
+                'code' => 'record',
+                'name' => 'Record',
+                'subtitle' => 'Indirect Staff — Tim Record & Administrasi',
+                'unit' => 'Org',
+                'color' => '#7C3AED',
+                'sort_order' => 10,
+                'is_active' => false,
+                'scope' => 'attendance',
+            ],
+        ];
 
+        foreach ($attendanceOnlyTeams as $team) {
+            Section::updateOrCreate(['code' => $team['code']], $team);
+        }
+
+        $allSections = Section::whereIn('code', array_merge(
+            Section::ATTENDANCE_CODES,
+            ['repinning', 'check_replace']
+        ))->get()->keyBy('code');
+
+        // 2) Migrate any existing operators & attendance records from repinning / check_replace into special_process
+        $specialSec = $allSections->get('special_process');
+        $oldMergeIds = array_values(array_filter([
+            $allSections->get('repinning')?->id,
+            $allSections->get('check_replace')?->id,
+        ]));
+
+        if ($specialSec && $oldMergeIds !== []) {
+            \App\Models\Operator::whereIn('section_id', $oldMergeIds)
+                ->update(['section_id' => $specialSec->id]);
+            \App\Models\OperatorAttendance::whereIn('section_id', $oldMergeIds)
+                ->update(['section_id' => $specialSec->id]);
+        }
+
+        // 3) Remove obsolete split Repinning & Check and Replace attendance leader accounts
+        User::whereIn('email', [
+            'leader.repinning@usg.co.id',
+            'leader.check_replace@usg.co.id',
+        ])->where('role', 'attendance_leader')->delete();
+
+        // 4) Ensure all 8 Leader Absensi accounts exist (6 Direct Cutting + 2 Indirect Staff)
         $leaders = [
             ['code' => 'spreading', 'email' => 'leader.spreading@usg.co.id', 'name' => 'Leader Absensi Spreading', 'pin' => '4001', 'emp' => 'USG-ABS-01'],
             ['code' => 'cutting', 'email' => 'leader.cutting@usg.co.id', 'name' => 'Leader Absensi Cutting', 'pin' => '4002', 'emp' => 'USG-ABS-02'],
             ['code' => 'numbering', 'email' => 'leader.numbering@usg.co.id', 'name' => 'Leader Absensi Numbering', 'pin' => '4003', 'emp' => 'USG-ABS-03'],
             ['code' => 'fuse', 'email' => 'leader.fuse@usg.co.id', 'name' => 'Leader Absensi Fuse', 'pin' => '4004', 'emp' => 'USG-ABS-04'],
-            ['code' => 'repinning', 'email' => 'leader.repinning@usg.co.id', 'name' => 'Leader Absensi Repinning', 'pin' => '4005', 'emp' => 'USG-ABS-05'],
-            ['code' => 'check_replace', 'email' => 'leader.check_replace@usg.co.id', 'name' => 'Leader Absensi Check & Replace', 'pin' => '4006', 'emp' => 'USG-ABS-06'],
+            ['code' => 'special_process', 'email' => 'leader.special_process@usg.co.id', 'name' => 'Leader Absensi Spesial Proses', 'pin' => '4005', 'emp' => 'USG-ABS-05'],
             ['code' => 'loading', 'email' => 'leader.loading@usg.co.id', 'name' => 'Leader Absensi Loading', 'pin' => '4007', 'emp' => 'USG-ABS-07'],
+            ['code' => 'preparation', 'email' => 'leader.preparation@usg.co.id', 'name' => 'Leader Absensi Preparation', 'pin' => '4008', 'emp' => 'USG-ABS-08'],
+            ['code' => 'record', 'email' => 'leader.record@usg.co.id', 'name' => 'Leader Absensi Record', 'pin' => '4009', 'emp' => 'USG-ABS-09'],
         ];
 
         $created = 0;
         foreach ($leaders as $item) {
-            $sec = $sectionsByCode[$item['code']] ?? null;
+            $sec = $allSections->get($item['code']);
             if (! $sec) {
                 continue;
             }

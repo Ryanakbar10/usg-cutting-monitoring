@@ -33,10 +33,13 @@ const ATTENDANCE_SECTION_CODES = [
   'cutting',
   'numbering',
   'fuse',
-  'repinning',
-  'check_replace',
+  'special_process',
   'loading',
+  'preparation',
+  'record',
 ];
+
+const INDIRECT_SECTION_CODES = ['preparation', 'record'];
 
 const STATUS_OPTIONS = [
   {
@@ -143,9 +146,27 @@ function formatMonthLabel(monthISO) {
 export default function AttendanceView({ sections = [], onOpenLogin }) {
   const { user, isAdmin, isAttendanceLeader, canManageAttendance } = useAuth();
 
-  const attendanceSections = useMemo(
-    () => sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code)),
-    [sections]
+  const attendanceSections = useMemo(() => {
+    const filtered = sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code));
+    return filtered.sort(
+      (a, b) => ATTENDANCE_SECTION_CODES.indexOf(a.code) - ATTENDANCE_SECTION_CODES.indexOf(b.code)
+    );
+  }, [sections]);
+
+  const directSections = useMemo(
+    () =>
+      attendanceSections.filter(
+        (s) => (s.staff_group || (INDIRECT_SECTION_CODES.includes(s.code) ? 'indirect' : 'direct')) === 'direct'
+      ),
+    [attendanceSections]
+  );
+
+  const indirectSections = useMemo(
+    () =>
+      attendanceSections.filter(
+        (s) => (s.staff_group || (INDIRECT_SECTION_CODES.includes(s.code) ? 'indirect' : 'direct')) === 'indirect'
+      ),
+    [attendanceSections]
   );
 
   const [subTab, setSubTab] = useState('daily'); // 'daily' | 'monthly' | 'operators'
@@ -590,26 +611,27 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
         </div>
       </div>
 
-      {/* Section Selector Strip (Spreading s/d Loading) */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
-        <div className="mb-2 flex items-center justify-between gap-2">
+      {/* Section Selector Strip: Direct Staff (Cutting) + Indirect Staff (Preparation & Record) */}
+      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            Pilih Section (Spreading s/d Loading)
+            Direct Staff — Cutting (Spreading s/d Loading)
           </span>
           {isAttendanceLeader && user?.section?.name && (
             <span className="text-[11px] font-semibold text-emerald-700">
-              Section Anda: {user.section.name}
+              Tim Anda: {user.section.name}
             </span>
           )}
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {attendanceSections.map((sec) => {
+          {directSections.map((sec) => {
             const isSelected = Number(activeSection?.id) === Number(sec.id);
             const isOwnSection = isAttendanceLeader && Number(user?.section_id) === Number(sec.id);
             return (
               <button
                 key={sec.id}
                 type="button"
+                title={sec.subtitle || sec.name}
                 onClick={() => {
                   setSelectedSectionId(sec.id);
                   setMsg('');
@@ -626,6 +648,15 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
                   style={{ backgroundColor: sec.color }}
                 />
                 <span>{sec.name}</span>
+                {sec.code === 'special_process' && (
+                  <span
+                    className={`rounded px-1 py-0.5 text-[9px] font-bold ${
+                      isSelected ? 'bg-white/15 text-teal-200' : 'bg-teal-50 text-teal-700'
+                    }`}
+                  >
+                    Repinning + C&amp;R
+                  </span>
+                )}
                 {isOwnSection && (
                   <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
                     Anda
@@ -635,6 +666,56 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
             );
           })}
         </div>
+
+        {indirectSections.length > 0 && (
+          <div className="border-t border-slate-100 pt-3">
+            <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+              Indirect Staff (Preparation &amp; Record)
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {indirectSections.map((sec) => {
+                const isSelected = Number(activeSection?.id) === Number(sec.id);
+                const isOwnSection =
+                  isAttendanceLeader && Number(user?.section_id) === Number(sec.id);
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    title={sec.subtitle || sec.name}
+                    onClick={() => {
+                      setSelectedSectionId(sec.id);
+                      setMsg('');
+                      setErr('');
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                      isSelected
+                        ? 'bg-[#192344] text-white shadow-xs'
+                        : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-indigo-300 hover:bg-white'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: sec.color }}
+                    />
+                    <span>{sec.name}</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                        isSelected ? 'bg-white/15 text-sky-200' : 'bg-indigo-50 text-indigo-700'
+                      }`}
+                    >
+                      Indirect Staff
+                    </span>
+                    {isOwnSection && (
+                      <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                        Anda
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Feedback Alerts */}

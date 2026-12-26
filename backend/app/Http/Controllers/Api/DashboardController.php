@@ -15,8 +15,28 @@ class DashboardController extends Controller
 {
     public function meta(): JsonResponse
     {
+        $productionSections = Section::where('scope', 'production')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $codeOrder = array_flip(Section::ATTENDANCE_CODES);
+        $attendanceSections = Section::whereIn('code', Section::ATTENDANCE_CODES)
+            ->get()
+            ->sortBy(fn (Section $s) => $codeOrder[$s->code] ?? 99)
+            ->values()
+            ->map(fn (Section $s) => [
+                'id' => $s->id,
+                'code' => $s->code,
+                'name' => $s->name,
+                'subtitle' => $s->subtitle,
+                'color' => $s->color,
+                'staff_group' => in_array($s->code, Section::INDIRECT_CODES, true) ? 'indirect' : 'direct',
+            ]);
+
         return response()->json([
-            'sections' => Section::where('is_active', true)->orderBy('sort_order')->get(),
+            'sections' => $productionSections,
+            'attendance_sections' => $attendanceSections,
         ]);
     }
 

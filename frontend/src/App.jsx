@@ -87,6 +87,7 @@ function AppShell() {
   }, [tvMode]);
 
   const [sections, setSections] = useState([]);
+  const [attendanceSections, setAttendanceSections] = useState([]);
   const [selectedDate, setSelectedDate] = useState(getTodayISO());
   const [range, setRange] = useState('today');
   const [focusedSectionId, setFocusedSectionId] = useState(null);
@@ -102,6 +103,7 @@ function AppShell() {
     try {
       const res = await api.get('/meta');
       setSections(res.data.sections || []);
+      setAttendanceSections(res.data.attendance_sections || []);
     } catch {
       setApiError(
         'Tidak dapat terhubung ke Laravel API. Pastikan server backend (php artisan serve) dan MySQL Laragon sudah berjalan.'
@@ -433,7 +435,7 @@ function AppShell() {
 
         {activeTab === 'attendance' && (
           <AttendanceView
-            sections={sections}
+            sections={attendanceSections.length > 0 ? attendanceSections : sections}
             onOpenLogin={() => setLoginOpen(true)}
           />
         )}
@@ -441,6 +443,7 @@ function AppShell() {
         {activeTab === 'settings' && (
           <SettingsView
             sections={sections}
+            attendanceSections={attendanceSections}
             selectedDate={selectedDate}
             darkMode={darkMode}
             onChangeDarkMode={setDarkMode}
