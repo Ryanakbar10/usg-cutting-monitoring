@@ -145,15 +145,28 @@ function formatMonthLabel(monthISO) {
   return `${MONTH_NAMES[m - 1] || ''} ${y}`;
 }
 
-export default function AttendanceView({ sections = [], onOpenLogin }) {
+export default function AttendanceView({
+  sections = [],
+  initialDate = null,
+  initialSectionId = null,
+  onOpenLogin,
+}) {
   const { user, isAdmin, isAttendanceLeader, canManageAttendance } = useAuth();
 
-  const attendanceSections = useMemo(() => {
+  const allAttendanceSections = useMemo(() => {
     const filtered = sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code));
     return filtered.sort(
       (a, b) => ATTENDANCE_SECTION_CODES.indexOf(a.code) - ATTENDANCE_SECTION_CODES.indexOf(b.code)
     );
   }, [sections]);
+
+  // Revisi #2: When logged in as a section Leader Absensi, show ONLY their own section
+  const attendanceSections = useMemo(() => {
+    if (isAttendanceLeader && user?.section_id) {
+      return allAttendanceSections.filter((s) => Number(s.id) === Number(user.section_id));
+    }
+    return allAttendanceSections;
+  }, [allAttendanceSections, isAttendanceLeader, user?.section_id]);
 
   const directSections = useMemo(
     () =>
@@ -171,10 +184,12 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
     [attendanceSections]
   );
 
-  const [subTab, setSubTab] = useState('daily'); // 'daily' | 'monthly' | 'operators'
+  const [subTab, setSubTab] = useState('daily'); // 'daily' | 'chart' | 'operators'
   const [selectedSectionId, setSelectedSectionId] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(getTodayISO());
-  const [selectedMonth, setSelectedMonth] = useState(getTodayISO().slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState(initialDate || getTodayISO());
+  const [selectedMonth, setSelectedMonth] = useState(
+    (initialDate || getTodayISO()).slice(0, 7)
+  );
 
   const [dailyData, setDailyData] = useState(null);
   const [draftEntries, setDraftEntries] = useState({}); // { [operator_id]: { status, notes } }
@@ -182,9 +197,6 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
   const [loadingDaily, setLoadingDaily] = useState(false);
   const [savingDaily, setSavingDaily] = useState(false);
   const [dailySearch, setDailySearch] = useState('');
-
-  const [monthlyData, setMonthlyData] = useState(null);
-  const [loadingMonthly, setLoadingMonthly] = useState(false);
 
   const [chartScope, setChartScope] = useState('all'); // 'all' | 'direct' | 'indirect' | 'section'
   const [chartUnit, setChartUnit] = useState('count'); // 'count' | 'percent'
@@ -206,10 +218,23 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  // Auto-select leader's section on login, or first section (Spreading)
+  // Sync jump target when user clicks a specific day from Rekap Bulanan
+  useEffect(() => {
+    if (initialDate) {
+      setSelectedDate(initialDate);
+      setSelectedMonth(initialDate.slice(0, 7));
+      setSubTab('daily');
+    }
+    if (initialSectionId && !isAttendanceLeader) {
+      setSelectedSectionId(Number(initialSectionId));
+    }
+  }, [initialDate, initialSectionId, isAttendanceLeader]);
+
+  // Auto-select leader's own section & lock chart scope, or first section (Spreading)
   useEffect(() => {
     if (isAttendanceLeader && user?.section_id) {
       setSelectedSectionId(Number(user.section_id));
+      setChartScope('section');
       return;
     }
     if (!selectedSectionId && attendanceSections.length > 0) {
@@ -248,21 +273,6 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
     }
   }, [activeSection, selectedDate]);
 
-  const fetchMonthly = useCallback(async () => {
-    if (!activeSection) return;
-    setLoadingMonthly(true);
-    try {
-      const res = await api.get('/attendance/monthly', {
-        params: { section_id: activeSection.id, month: selectedMonth },
-      });
-      setMonthlyData(res.data);
-    } catch {
-      setMonthlyData(null);
-    } finally {
-      setLoadingMonthly(false);
-    }
-  }, [activeSection, selectedMonth]);
-
   const fetchOperators = useCallback(async () => {
     if (!activeSection) return;
     setLoadingOps(true);
@@ -300,13 +310,23 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
 
   useEffect(() => {
     if (subTab === 'daily') fetchDaily();
-    if (subTab === 'monthly') fetchMonthly();
     if (subTab === 'chart') fetchAnalytics();
     if (subTab === 'operators') fetchOperators();
-  }, [subTab, fetchDaily, fetchMonthly, fetchAnalytics, fetchOperators]);
+  }, [subTab, fetchDaily, fetchAnalytics, fetchOperators]);
 
   const handleStatusToggle = (operatorId, code) => {
-    if (!canEditActive) return;
+    if (!user) {
+      setMsg('');
+      setErr('Harus login terlebih dahulu sebagai Leader Section untuk mengabsenkan operator.');
+      return;
+    }
+    if (!canEditActive) {
+      setMsg('');
+      setErr(
+        `Akun Anda (${user.name}) hanya memiliki akses lihat. Hanya Leader Absensi ${activeSection?.name || 'section ini'} atau Admin yang dapat mengisi absensi.`
+      );
+      return;
+    }
     setDraftEntries((prev) => {
       const cur = prev[operatorId] || { status: '', notes: '' };
       const nextStatus = cur.status === code ? '' : code;
@@ -583,7 +603,6 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'daily', label: 'Absensi Harian', icon: UserCheck },
-            { id: 'monthly', label: 'Rekap Bulanan (1–31)', icon: CalendarDays },
             { id: 'chart', label: 'Grafik Absensi', icon: TrendingUp },
             { id: 'operators', label: 'Daftar Operator', icon: Users },
           ].map((tab) => {
@@ -640,112 +659,157 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
         </div>
       </div>
 
-      {/* Section Selector Strip: Direct Staff (Cutting) + Indirect Staff (Preparation & Record) */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            Direct Staff — Cutting (Spreading s/d Loading)
-          </span>
-          {isAttendanceLeader && user?.section?.name && (
-            <span className="text-[11px] font-semibold text-emerald-700">
-              Tim Anda: {user.section.name}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {directSections.map((sec) => {
-            const isSelected = Number(activeSection?.id) === Number(sec.id);
-            const isOwnSection = isAttendanceLeader && Number(user?.section_id) === Number(sec.id);
-            return (
-              <button
-                key={sec.id}
-                type="button"
-                title={sec.subtitle || sec.name}
-                onClick={() => {
-                  setSelectedSectionId(sec.id);
-                  setMsg('');
-                  setErr('');
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                  isSelected
-                    ? 'bg-[#192344] text-white shadow-xs'
-                    : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300 hover:bg-white'
-                }`}
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: sec.color }}
-                />
-                <span>{sec.name}</span>
-                {sec.code === 'special_process' && (
-                  <span
-                    className={`rounded px-1 py-0.5 text-[9px] font-bold ${
-                      isSelected ? 'bg-white/15 text-teal-200' : 'bg-teal-50 text-teal-700'
-                    }`}
-                  >
-                    Repinning + C&amp;R
-                  </span>
-                )}
-                {isOwnSection && (
-                  <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
-                    Anda
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {indirectSections.length > 0 && (
-          <div className="border-t border-slate-100 pt-3">
-            <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              Indirect Staff (Preparation &amp; Record)
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {indirectSections.map((sec) => {
-                const isSelected = Number(activeSection?.id) === Number(sec.id);
-                const isOwnSection =
-                  isAttendanceLeader && Number(user?.section_id) === Number(sec.id);
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    title={sec.subtitle || sec.name}
-                    onClick={() => {
-                      setSelectedSectionId(sec.id);
-                      setMsg('');
-                      setErr('');
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                      isSelected
-                        ? 'bg-[#192344] text-white shadow-xs'
-                        : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-indigo-300 hover:bg-white'
-                    }`}
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: sec.color }}
-                    />
-                    <span>{sec.name}</span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                        isSelected ? 'bg-white/15 text-sky-200' : 'bg-indigo-50 text-indigo-700'
-                      }`}
-                    >
-                      Indirect Staff
-                    </span>
-                    {isOwnSection && (
-                      <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
-                        Anda
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+      {/* Revisi #1: Clear Login Required Banner when not signed in (or non-leader role) */}
+      {!user ? (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-amber-900">
+                Harus Login Terlebih Dahulu untuk Mengabsenkan Operator
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-800/90">
+                Saat ini Anda berada dalam <strong>Mode Lihat</strong>. Silakan masuk menggunakan PIN{' '}
+                <strong>Leader Absensi Section</strong> untuk mencentang kehadiran atau mengelola daftar operator.
+              </p>
             </div>
           </div>
-        )}
-      </div>
+          {onOpenLogin && (
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Login Leader Sekarang
+            </button>
+          )}
+        </div>
+      ) : !canEditActive ? (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          <Lock className="h-4 w-4 shrink-0 text-slate-400" />
+          <span>
+            Anda login sebagai <strong>{user.name}</strong> (<strong>Mode Lihat</strong>). Hanya{' '}
+            <strong>Leader Absensi {activeSection?.name || ''}</strong> atau <strong>Admin</strong>{' '}
+            yang dapat mengisi absensi di halaman ini.
+          </span>
+        </div>
+      ) : null}
+
+      {/* Revisi #2: Section Selector — Leaders see ONLY their own section; Admin/Viewer see all 8 teams */}
+      {isAttendanceLeader && activeSection ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3.5 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="h-3 w-3 rounded-full"
+              style={{ backgroundColor: activeSection.color }}
+            />
+            <div>
+              <p className="text-xs font-bold text-slate-900">
+                Section Anda: {activeSection.name}
+                {activeSection.code === 'special_process' ? ' (Repinning + Check & Replace)' : ''}
+                {activeSection.staff_group === 'indirect' ? ' — Indirect Staff' : ''}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Tampilan difokuskan khusus untuk tim yang Anda kelola.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-xl bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+            {activeSection.staff_group === 'indirect' ? 'Indirect Staff' : 'Direct Staff — Cutting'}
+          </span>
+        </div>
+      ) : (
+        <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+              Direct Staff — Cutting (Spreading s/d Loading)
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {directSections.map((sec) => {
+              const isSelected = Number(activeSection?.id) === Number(sec.id);
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  title={sec.subtitle || sec.name}
+                  onClick={() => {
+                    setSelectedSectionId(sec.id);
+                    setMsg('');
+                    setErr('');
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'bg-[#192344] text-white shadow-xs'
+                      : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300 hover:bg-white'
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: sec.color }}
+                  />
+                  <span>{sec.name}</span>
+                  {sec.code === 'special_process' && (
+                    <span
+                      className={`rounded px-1 py-0.5 text-[9px] font-bold ${
+                        isSelected ? 'bg-white/15 text-teal-200' : 'bg-teal-50 text-teal-700'
+                      }`}
+                    >
+                      Repinning + C&amp;R
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {indirectSections.length > 0 && (
+            <div className="border-t border-slate-100 pt-3">
+              <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                Indirect Staff (Preparation &amp; Record)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {indirectSections.map((sec) => {
+                  const isSelected = Number(activeSection?.id) === Number(sec.id);
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      title={sec.subtitle || sec.name}
+                      onClick={() => {
+                        setSelectedSectionId(sec.id);
+                        setMsg('');
+                        setErr('');
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                        isSelected
+                          ? 'bg-[#192344] text-white shadow-xs'
+                          : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-indigo-300 hover:bg-white'
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: sec.color }}
+                      />
+                      <span>{sec.name}</span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                          isSelected ? 'bg-white/15 text-sky-200' : 'bg-indigo-50 text-indigo-700'
+                        }`}
+                      >
+                        Indirect Staff
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Feedback Alerts */}
       {msg && (
@@ -755,9 +819,20 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
         </div>
       )}
       {err && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>{err}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+          <span className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>{err}</span>
+          </span>
+          {!user && onOpenLogin && (
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+            >
+              Login Sekarang
+            </button>
+          )}
         </div>
       )}
 
@@ -951,13 +1026,18 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
                                   <button
                                     key={opt.code}
                                     type="button"
-                                    disabled={!canEditActive}
                                     onClick={() => handleStatusToggle(row.operator_id, opt.code)}
-                                    title={opt.desc}
+                                    title={
+                                      !user
+                                        ? 'Login terlebih dahulu sebagai Leader Section untuk mengisi absensi'
+                                        : opt.desc
+                                    }
                                     className={`inline-flex h-8 min-w-[38px] items-center justify-center rounded-lg border px-2.5 text-[11px] font-bold transition ${
                                       isSelected
                                         ? opt.activeCls
-                                        : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60'
+                                        : canEditActive
+                                          ? 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-slate-50'
+                                          : 'cursor-not-allowed border-slate-200 bg-white text-slate-400 opacity-75 hover:border-amber-300'
                                     }`}
                                   >
                                     {opt.code === 'H' ? (
@@ -1011,182 +1091,7 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
         </div>
       )}
 
-      {/* ==================== TAB 2: REKAP BULANAN (1–31) ==================== */}
-      {subTab === 'monthly' && (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedMonth((m) => shiftMonthISO(m, -1))}
-                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="min-w-[130px] px-2 text-center text-xs font-bold text-slate-800">
-                  {formatMonthLabel(selectedMonth)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMonth((m) => shiftMonthISO(m, 1))}
-                  className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-              <span className="text-xs text-slate-500">
-                Klik tanggal di header tabel untuk langsung mengedit hari tersebut.
-              </span>
-            </div>
-
-            <button
-              type="button"
-              disabled={!monthlyData?.rows?.length}
-              onClick={() => exportMonthlyAttendanceExcel(monthlyData)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export Excel (.xlsx)
-            </button>
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-            <div className="border-b border-slate-100 px-5 py-3.5">
-              <h3 className="text-sm font-extrabold text-slate-900">
-                DAFTAR ABSENSI OPERATOR — {activeSection?.name?.toUpperCase() || ''}
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Leader: <strong>{monthlyData?.leader_name || '-'}</strong> • Bulan:{' '}
-                <strong>{formatMonthLabel(selectedMonth)}</strong>
-              </p>
-            </div>
-
-            {loadingMonthly ? (
-              <p className="px-5 py-10 text-center text-xs text-slate-400">
-                Memuat rekap bulanan...
-              </p>
-            ) : !monthlyData?.rows?.length ? (
-              <p className="px-5 py-10 text-center text-xs text-slate-400">
-                Belum ada operator terdaftar pada section {activeSection?.name}.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[11px]">
-                  <thead>
-                    <tr className="bg-slate-50 font-bold text-slate-600">
-                      <th className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
-                        No
-                      </th>
-                      <th className="sticky left-9 z-10 min-w-[150px] border-r border-b border-slate-200 bg-slate-50 px-3 py-2">
-                        Nama
-                      </th>
-                      <th className="min-w-[80px] border-r border-b border-slate-200 px-2.5 py-2">
-                        NIK
-                      </th>
-                      {(monthlyData.days || []).map((d) => (
-                        <th
-                          key={d.day}
-                          onClick={() => {
-                            setSelectedDate(d.date);
-                            setSubTab('daily');
-                          }}
-                          title={`Buka absensi tgl ${formatDateID(d.date)}`}
-                          className={`min-w-[30px] cursor-pointer border-r border-b border-slate-200 px-1 py-2 text-center transition hover:bg-blue-100 ${
-                            d.is_sunday ? 'bg-rose-50 text-rose-600' : ''
-                          }`}
-                        >
-                          <div>{d.day}</div>
-                          <div className="text-[9px] font-medium opacity-75">{d.day_name}</div>
-                        </th>
-                      ))}
-                      {STATUS_OPTIONS.map((s) => (
-                        <th
-                          key={s.code}
-                          title={s.desc}
-                          className="min-w-[32px] border-r border-b border-slate-200 bg-slate-100 px-1.5 py-2 text-center font-extrabold text-slate-700"
-                        >
-                          {s.code}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {monthlyData.rows.map((op) => (
-                      <tr key={op.operator_id} className="hover:bg-slate-50/70">
-                        <td className="sticky left-0 z-10 border-r border-slate-100 bg-white px-2.5 py-2 text-center font-semibold text-slate-500">
-                          {op.no}
-                        </td>
-                        <td className="sticky left-9 z-10 border-r border-slate-100 bg-white px-3 py-2 font-bold whitespace-nowrap text-slate-800">
-                          {op.name}
-                        </td>
-                        <td className="border-r border-slate-100 px-2.5 py-2 font-mono text-[10px] whitespace-nowrap text-slate-500">
-                          {op.nik || '-'}
-                        </td>
-                        {(monthlyData.days || []).map((d) => {
-                          const code = op.records?.[String(d.day)] || '';
-                          const st = STATUS_MAP[code];
-                          return (
-                            <td
-                              key={d.day}
-                              onClick={() => {
-                                setSelectedDate(d.date);
-                                setSubTab('daily');
-                              }}
-                              className={`cursor-pointer border-r border-slate-100 px-1 py-1.5 text-center font-bold ${
-                                d.is_sunday && !st ? 'bg-rose-50/40' : ''
-                              }`}
-                            >
-                              {st ? (
-                                <span
-                                  className={`inline-block min-w-[22px] rounded px-1 py-0.5 text-[10px] ${st.badgeCls}`}
-                                >
-                                  {st.short}
-                                </span>
-                              ) : (
-                                <span className="text-slate-300">-</span>
-                              )}
-                            </td>
-                          );
-                        })}
-                        {STATUS_OPTIONS.map((s) => {
-                          const val = Number(op.totals?.[s.code] || 0);
-                          return (
-                            <td
-                              key={s.code}
-                              className={`border-r border-slate-100 bg-slate-50/70 px-1.5 py-2 text-center font-bold ${
-                                val > 0 ? 'text-slate-800' : 'text-slate-300'
-                              }`}
-                            >
-                              {val}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Official Legend */}
-            <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3">
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
-                {STATUS_OPTIONS.map((opt) => (
-                  <span key={opt.code} className="inline-flex items-center gap-1">
-                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${opt.badgeCls}`}>
-                      {opt.short}
-                    </span>
-                    <span>{opt.desc}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================== TAB 3: GRAFIK ABSENSI ==================== */}
+      {/* ==================== TAB 2: GRAFIK ABSENSI ==================== */}
       {subTab === 'chart' && (
         <div className="space-y-4">
           {/* Controls Bar */}
@@ -1212,27 +1117,29 @@ export default function AttendanceView({ sections = [], onOpenLogin }) {
                 </button>
               </div>
 
-              <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-0.5">
-                {[
-                  { key: 'all', label: 'Semua Tim' },
-                  { key: 'direct', label: 'Direct Staff' },
-                  { key: 'indirect', label: 'Indirect Staff' },
-                  { key: 'section', label: `Tim: ${activeSection?.name || '-'}` },
-                ].map((sc) => (
-                  <button
-                    key={sc.key}
-                    type="button"
-                    onClick={() => setChartScope(sc.key)}
-                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                      chartScope === sc.key
-                        ? 'bg-[#2F5BE0] text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
+              {!isAttendanceLeader && (
+                <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-0.5">
+                  {[
+                    { key: 'all', label: 'Semua Tim' },
+                    { key: 'direct', label: 'Direct Staff' },
+                    { key: 'indirect', label: 'Indirect Staff' },
+                    { key: 'section', label: `Tim: ${activeSection?.name || '-'}` },
+                  ].map((sc) => (
+                    <button
+                      key={sc.key}
+                      type="button"
+                      onClick={() => setChartScope(sc.key)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                        chartScope === sc.key
+                          ? 'bg-[#2F5BE0] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="inline-flex self-start rounded-xl bg-slate-100 p-0.5 lg:self-auto">

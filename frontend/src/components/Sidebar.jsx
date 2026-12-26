@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   BarChart3,
+  CalendarRange,
   ChevronRight,
   LayoutGrid,
   LogOut,
@@ -35,6 +36,7 @@ export default function Sidebar({
 
   const attendanceItems = [
     { id: 'attendance', label: 'Absensi', icon: UserCheck },
+    { id: 'attendance_recap', label: 'Rekap Bulanan', icon: CalendarRange },
   ];
 
   const systemItems = [

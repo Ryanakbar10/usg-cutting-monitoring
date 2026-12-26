@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Maximize2, Menu, Minimize2, Moon, Sun, User as UserIcon } from 'lucide-react';
 import api from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import AttendanceRecapView from './components/AttendanceRecapView';
 import AttendanceView from './components/AttendanceView';
 import DashboardView from './components/DashboardView';
 import LoginModal from './components/LoginModal';
@@ -89,6 +90,8 @@ function AppShell() {
   const [sections, setSections] = useState([]);
   const [attendanceSections, setAttendanceSections] = useState([]);
   const [selectedDate, setSelectedDate] = useState(getTodayISO());
+  const [attendanceJumpDate, setAttendanceJumpDate] = useState(null);
+  const [attendanceJumpSectionId, setAttendanceJumpSectionId] = useState(null);
   const [range, setRange] = useState('today');
   const [focusedSectionId, setFocusedSectionId] = useState(null);
   const [focusedPlanCut, setFocusedPlanCut] = useState(null);
@@ -197,7 +200,11 @@ function AppShell() {
     },
     attendance: {
       title: 'Absensi Karyawan',
-      subtitle: 'Pencatatan & Rekap Kehadiran — Cutting Dress 2',
+      subtitle: 'Absensi Harian, Grafik & Daftar Operator — Cutting Dress 2',
+    },
+    attendance_recap: {
+      title: 'Rekap Absensi Bulanan',
+      subtitle: 'Matriks Tanggal 1–31, Preview & Download PDF / Excel — Cutting Dress 2',
     },
     settings:
       user && user.role !== 'admin'
@@ -438,7 +445,21 @@ function AppShell() {
         {activeTab === 'attendance' && (
           <AttendanceView
             sections={attendanceSections.length > 0 ? attendanceSections : sections}
+            initialDate={attendanceJumpDate}
+            initialSectionId={attendanceJumpSectionId}
             onOpenLogin={() => setLoginOpen(true)}
+            onOpenRecap={() => setActiveTab('attendance_recap')}
+          />
+        )}
+
+        {activeTab === 'attendance_recap' && (
+          <AttendanceRecapView
+            sections={attendanceSections.length > 0 ? attendanceSections : sections}
+            onOpenDateInAttendance={(dateStr, secId) => {
+              setAttendanceJumpDate(dateStr);
+              setAttendanceJumpSectionId(secId || null);
+              setActiveTab('attendance');
+            }}
           />
         )}
 
