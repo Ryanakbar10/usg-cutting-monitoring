@@ -54,9 +54,9 @@ export default function SettingsView({
   onOpenLogin,
   onDataMutated,
 }) {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isManager } = useAuth();
   const [subTab, setSubTab] = useState('users'); // 'users' | 'sections_shifts' | 'activity'
-  const [nonAdminTab, setNonAdminTab] = useState('profile'); // 'profile' | 'display'
+  const [nonAdminTab, setNonAdminTab] = useState('profile'); // 'profile' | 'display' | 'activity'
   const [users, setUsers] = useState([]);
   const [allSections, setAllSections] = useState([]);
   const [allShifts, setAllShifts] = useState([]);
@@ -112,7 +112,7 @@ export default function SettingsView({
   }, [isAdmin]);
 
   const loadActivity = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isManager) return;
     setLoadingActivity(true);
     try {
       const res = await api.get('/settings/activity', {
@@ -127,7 +127,7 @@ export default function SettingsView({
     } finally {
       setLoadingActivity(false);
     }
-  }, [isAdmin, activityDate]);
+  }, [isAdmin, isManager, activityDate]);
 
   useEffect(() => {
     loadUsers();
@@ -247,6 +247,7 @@ export default function SettingsView({
 
   const roleBadgeLabel = (role) => {
     if (role === 'admin') return 'Admin Sistem';
+    if (role === 'manager') return 'Manager';
     if (role === 'ppic') return 'WIP & Plan Cut';
     if (role === 'leader') return 'Petugas Input Cutting';
     if (role === 'attendance_leader') return 'Leader Absensi';
@@ -276,6 +277,9 @@ export default function SettingsView({
   );
 
   const roleAuthorityLabel = (u) => {
+    if (u.role === 'manager') {
+      return 'Akses Monitoring Lengkap Semua Modul (Read-Only)';
+    }
     if (u.role === 'leader') {
       return 'Input, Upload & Edit Seluruh Section Cutting';
     }
@@ -316,11 +320,12 @@ export default function SettingsView({
 
     return (
       <div className="space-y-5">
-        {/* Non-Admin Settings Navigation Tabs: Profil | Tampilan */}
+        {/* Non-Admin Settings Navigation Tabs: Profil | Tampilan (+ Log Aktivitas for Manager) */}
         <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs">
           {[
             { id: 'profile', label: 'Profil', icon: UserIcon },
             { id: 'display', label: 'Preferensi Tampilan', icon: Monitor },
+            ...(isManager ? [{ id: 'activity', label: 'Log Aktivitas', icon: Activity }] : []),
           ].map((tab) => {
             const Icon = tab.icon;
             const active = nonAdminTab === tab.id;
@@ -489,6 +494,105 @@ export default function SettingsView({
           </div>
           </div>
         )}
+
+        {isManager && nonAdminTab === 'activity' && (
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <Activity className="h-4 w-4 text-blue-600" />
+                  Log Aktivitas Produksi (Mode Lihat)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Riwayat input section, upload file, Plan Cut, dan Target WIP.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="date"
+                  value={activityDate}
+                  onChange={(e) => {
+                    setActivityDate(e.target.value);
+                    setActivityPage(1);
+                  }}
+                  className="h-8 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+                />
+                {activityDate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivityDate('');
+                      setActivityPage(1);
+                    }}
+                    className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
+                  >
+                    Semua Tanggal
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {loadingActivity ? (
+              <p className="py-8 text-center text-xs text-slate-400">Memuat log aktivitas...</p>
+            ) : paginatedEvents.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-400">
+                Belum ada log aktivitas pada filter ini.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {paginatedEvents.map((ev) => {
+                  const badge = eventTypeBadge(ev.type);
+                  return (
+                    <div
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                          <span className="font-bold text-slate-800">{ev.action}</span>
+                          <span className="text-slate-400">• {ev.actor}</span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-slate-500">{ev.detail}</p>
+                      </div>
+                      <span className="text-[11px] font-medium whitespace-nowrap text-slate-400">
+                        {formatTimestampID(ev.timestamp)}
+                      </span>
+                    </div>
+                  );
+                })}
+
+                {totalActivityPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 text-xs">
+                    <span className="text-[11px] text-slate-500">
+                      Halaman {safeActivityPage} dari {totalActivityPages}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={safeActivityPage <= 1}
+                        onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 disabled:opacity-40"
+                      >
+                        Sebelumnya
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safeActivityPage >= totalActivityPages}
+                        onClick={() => setActivityPage((p) => Math.min(totalActivityPages, p + 1))}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 disabled:opacity-40"
+                      >
+                        Berikutnya
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -590,6 +694,7 @@ export default function SettingsView({
               <option value="attendance_leader">Leader Absensi (Per Section)</option>
               <option value="leader">Petugas Input Cutting (Semua Section)</option>
               <option value="ppic">Petugas WIP &amp; Plan Cut (PPIC)</option>
+              <option value="manager">Manager (Akses Lihat Semua — Read-Only)</option>
               <option value="admin">Admin Sistem (Pengaturan Akun)</option>
             </select>
             {newUser.role === 'attendance_leader' && (
@@ -653,7 +758,9 @@ export default function SettingsView({
                             ? `Absensi — ${u.section?.name || '-'}`
                             : u.role === 'ppic'
                               ? 'Plan Cut & Target WIP'
-                              : 'Pengaturan Sistem (Non-Section)'}
+                              : u.role === 'manager'
+                                ? 'Akses Lihat Semua (Read-Only)'
+                                : 'Pengaturan Sistem (Non-Section)'}
                       </td>
                       <td className="py-2.5 text-center">
                         <div className="inline-flex items-center gap-1">

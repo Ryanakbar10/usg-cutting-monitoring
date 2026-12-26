@@ -151,7 +151,7 @@ export default function AttendanceView({
   initialSectionId = null,
   onOpenLogin,
 }) {
-  const { user, isAdmin, isAttendanceLeader, canManageAttendance } = useAuth();
+  const { user, isAdmin, isManager, isAttendanceLeader, canManageAttendance } = useAuth();
 
   const allAttendanceSections = useMemo(() => {
     const filtered = sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code));
@@ -184,8 +184,9 @@ export default function AttendanceView({
     [attendanceSections]
   );
 
-  const canManageAnyAttendance = isAdmin || isAttendanceLeader;
-  const [subTab, setSubTab] = useState(canManageAnyAttendance ? 'daily' : 'chart'); // 'daily' | 'chart' | 'operators'
+  // Admin, Leader Absensi, and Manager (read-only) can view all 3 attendance tabs
+  const canViewFullAttendance = isAdmin || isAttendanceLeader || isManager;
+  const [subTab, setSubTab] = useState(canViewFullAttendance ? 'daily' : 'chart'); // 'daily' | 'chart' | 'operators'
   const [selectedSectionId, setSelectedSectionId] = useState(null);
   const [selectedDate, setSelectedDate] = useState(initialDate || getTodayISO());
   const [selectedMonth, setSelectedMonth] = useState(
@@ -219,30 +220,30 @@ export default function AttendanceView({
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  // Revisi #3: Before login (or non-attendance role), show Grafik Absensi only;
-  // once logged in as Leader Absensi / Admin, switch cleanly to Absensi Harian.
+  // Before login (or PPIC / Petugas Input), show Grafik Absensi only;
+  // for Leader Absensi, Admin, and Manager (read-only), open full 3-tab view.
   useEffect(() => {
-    if (!canManageAnyAttendance) {
+    if (!canViewFullAttendance) {
       setSubTab('chart');
     } else if (subTab === 'chart' && !initialDate) {
       setSubTab('daily');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManageAnyAttendance]);
+  }, [canViewFullAttendance]);
 
   // Sync jump target when user clicks a specific day from Rekap Bulanan
   useEffect(() => {
     if (initialDate) {
       setSelectedDate(initialDate);
       setSelectedMonth(initialDate.slice(0, 7));
-      if (canManageAnyAttendance) {
+      if (canViewFullAttendance) {
         setSubTab('daily');
       }
     }
     if (initialSectionId && !isAttendanceLeader) {
       setSelectedSectionId(Number(initialSectionId));
     }
-  }, [initialDate, initialSectionId, isAttendanceLeader, canManageAnyAttendance]);
+  }, [initialDate, initialSectionId, isAttendanceLeader, canViewFullAttendance]);
 
   // Auto-select leader's own section & lock chart scope, or first section (Spreading)
   useEffect(() => {
@@ -612,8 +613,8 @@ export default function AttendanceView({
 
   return (
     <div className="space-y-5">
-      {/* Top Sub-Navigation (full 3 tabs ONLY for Leader Absensi / Admin; read-only users see Grafik Absensi) */}
-      {canManageAnyAttendance && (
+      {/* Top Sub-Navigation (full 3 tabs for Leader Absensi, Admin, and Manager read-only) */}
+      {canViewFullAttendance && (
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
@@ -646,18 +647,25 @@ export default function AttendanceView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {isAdmin
-                ? 'Admin — Akses Penuh Semua Section'
-                : `Leader Absensi — ${activeSection?.name || ''}`}
-            </span>
+            {isManager ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200">
+                <Lock className="h-3.5 w-3.5" />
+                Manager — Akses Lihat Semua Tim (Read-Only)
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {isAdmin
+                  ? 'Admin — Akses Penuh Semua Section'
+                  : `Leader Absensi — ${activeSection?.name || ''}`}
+              </span>
+            )}
           </div>
         </div>
       )}
 
       {/* Revisi #2: Section Selector — hidden on Grafik Absensi when logged out (chart already has its own scope controls); Leaders see ONLY their own section */}
-      {canManageAnyAttendance && (isAttendanceLeader && activeSection ? (
+      {canViewFullAttendance && (isAttendanceLeader && activeSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
             <span
@@ -1081,7 +1089,7 @@ export default function AttendanceView({
                     { key: 'all', label: 'Semua Tim' },
                     { key: 'direct', label: 'Direct Staff' },
                     { key: 'indirect', label: 'Indirect Staff' },
-                    ...(canManageAnyAttendance
+                    ...(canViewFullAttendance
                       ? [{ key: 'section', label: `Tim: ${activeSection?.name || '-'}` }]
                       : []),
                   ].map((sc) => (

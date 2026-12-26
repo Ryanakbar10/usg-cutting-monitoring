@@ -55,6 +55,7 @@ export function AuthProvider({ children }) {
   };
 
   const isAdmin = user?.role === 'admin';
+  const isManager = user?.role === 'manager';
   const isPpic = user?.role === 'ppic';
   const isLeader = user?.role === 'leader';
   const isAttendanceLeader = user?.role === 'attendance_leader';
@@ -83,6 +84,7 @@ export function AuthProvider({ children }) {
         user,
         loading,
         isAdmin,
+        isManager,
         isPpic,
         isLeader,
         isAttendanceLeader,

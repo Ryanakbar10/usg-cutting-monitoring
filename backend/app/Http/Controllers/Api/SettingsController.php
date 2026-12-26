@@ -125,8 +125,8 @@ class SettingsController extends Controller
      */
     public function activity(Request $request): JsonResponse
     {
-        if (! $request->user()->isAdmin()) {
-            return response()->json(['message' => 'Hanya Admin Sistem yang dapat melihat log aktivitas.'], 403);
+        if (! $request->user()->isAdmin() && ! $request->user()->isManager()) {
+            return response()->json(['message' => 'Hanya Admin Sistem atau Manager yang dapat melihat log aktivitas.'], 403);
         }
 
         $dateParam = $request->query('date');

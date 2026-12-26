@@ -198,11 +198,13 @@ export default function Sidebar({
             <p className="mt-1 text-[11px] text-slate-400">
               {user.role === 'admin'
                 ? 'Admin Sistem (Pengaturan)'
-                : user.role === 'ppic'
-                  ? 'Petugas WIP & Plan Cut'
-                  : user.role === 'leader'
-                    ? 'Petugas Input Cutting (Semua Section)'
-                    : `Leader Absensi (${user.section?.name || 'Section'})`}
+                : user.role === 'manager'
+                  ? 'Manager (Akses Lihat Semua)'
+                  : user.role === 'ppic'
+                    ? 'Petugas WIP & Plan Cut'
+                    : user.role === 'leader'
+                      ? 'Petugas Input Cutting (Semua Section)'
+                      : `Leader Absensi (${user.section?.name || 'Section'})`}
             </p>
           </div>
         )}

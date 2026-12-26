@@ -121,6 +121,18 @@ class DatabaseSeeder extends Seeder
         );
 
         User::updateOrCreate(
+            ['email' => 'manager@usg.co.id'],
+            [
+                'name' => 'Manager Cutting USG',
+                'password' => Hash::make('9000'),
+                'password_lookup' => User::makePasswordLookup('9000'),
+                'role' => 'manager',
+                'section_id' => null,
+                'employee_code' => 'USG-MGR-001',
+            ]
+        );
+
+        User::updateOrCreate(
             ['email' => 'cutting@usg.co.id'],
             [
                 'name' => 'Petugas Input Cutting',
@@ -205,6 +217,19 @@ class DatabaseSeeder extends Seeder
             'leader.check_replace@usg.co.id',
         ])->where('role', 'attendance_leader')->delete();
         User::where('role', 'viewer')->delete();
+
+        // 3b) Idempotently ensure Manager Cutting account exists (PIN 9000, full read-only access)
+        User::firstOrCreate(
+            ['email' => 'manager@usg.co.id'],
+            [
+                'name' => 'Manager Cutting USG',
+                'password' => Hash::make('9000'),
+                'password_lookup' => User::makePasswordLookup('9000'),
+                'role' => 'manager',
+                'section_id' => null,
+                'employee_code' => 'USG-MGR-001',
+            ]
+        );
 
         // 4) Ensure all 8 Leader Absensi accounts exist (6 Direct Cutting + 2 Indirect Staff)
         $leaders = [

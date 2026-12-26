@@ -192,15 +192,20 @@ function AppShell() {
             title: 'Plan Cut & Target WIP',
             subtitle: 'Jadwal Potong Harian & Target Bulanan — Cutting Dress 2',
           }
-        : user?.role === 'leader'
+        : user?.role === 'manager'
           ? {
-              title: 'Input & Upload — Cutting',
-              subtitle: 'Input, upload Excel/ODS & edit seluruh section — Cutting Dress 2',
+              title: 'Plan Cut & Target WIP (Mode Lihat)',
+              subtitle: 'Pantau Jadwal Potong Harian & Target Bulanan WIP — Cutting Dress 2',
             }
-          : {
-              title: 'Input & Upload Data',
-              subtitle: 'Masuk dengan sandi Petugas Input Cutting atau Petugas WIP & Plan Cut',
-            },
+          : user?.role === 'leader'
+            ? {
+                title: 'Input & Upload — Cutting',
+                subtitle: 'Input, upload Excel/ODS & edit seluruh section — Cutting Dress 2',
+              }
+            : {
+                title: 'Input & Upload Data',
+                subtitle: 'Masuk dengan sandi Petugas Input Cutting atau Petugas WIP & Plan Cut',
+              },
     reports: {
       title: 'Laporan Produksi',
       subtitle: 'Rekap per Style, No. LOT, Panel & Catatan — Cutting Dress 2',
@@ -381,7 +386,7 @@ function AppShell() {
                 type="button"
                 onClick={() =>
                   setActiveTab(
-                    user.role === 'admin'
+                    user.role === 'admin' || user.role === 'manager'
                       ? 'settings'
                       : user.role === 'attendance_leader'
                         ? 'attendance'
@@ -422,7 +427,7 @@ function AppShell() {
         )}
 
         {activeTab === 'upload' &&
-          (user?.role === 'ppic' ? (
+          (user?.role === 'ppic' || user?.role === 'manager' ? (
             <PlanCutView
               sections={sections}
               selectedDate={selectedDate}
@@ -507,7 +512,7 @@ function AppShell() {
             setActiveTab('upload');
           } else if (loggedUser?.role === 'attendance_leader') {
             setActiveTab('attendance');
-          } else if (loggedUser?.role === 'admin') {
+          } else if (loggedUser?.role === 'admin' || loggedUser?.role === 'manager') {
             setActiveTab('dashboard');
           }
         }}
