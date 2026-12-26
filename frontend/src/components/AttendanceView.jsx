@@ -656,36 +656,8 @@ export default function AttendanceView({
         </div>
       )}
 
-      {/* Revisi #1 & #3: Clear Login Required Banner when not signed in (or non-leader role) */}
-      {!user ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-              <Lock className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-amber-900">
-                Harus Login Terlebih Dahulu untuk Mengisi Absensi &amp; Daftar Operator
-              </p>
-              <p className="mt-0.5 text-[11px] text-amber-800/90">
-                Sebelum login, halaman ini menampilkan <strong>Grafik Absensi</strong> secara
-                read-only. Masuk menggunakan PIN <strong>Leader Absensi Section</strong> untuk
-                membuka Absensi Harian &amp; Daftar Operator tim Anda.
-              </p>
-            </div>
-          </div>
-          {onOpenLogin && (
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Login Leader Sekarang
-            </button>
-          )}
-        </div>
-      ) : !canManageAnyAttendance ? (
+      {/* Notice only when signed in as non-attendance role (e.g. PPIC / Petugas Input Cutting) */}
+      {user && !canManageAnyAttendance && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
           <Lock className="h-4 w-4 shrink-0 text-slate-400" />
           <span>
@@ -694,7 +666,7 @@ export default function AttendanceView({
             <strong>Leader Absensi Section</strong> atau <strong>Admin</strong>.
           </span>
         </div>
-      ) : null}
+      )}
 
       {/* Revisi #2: Section Selector — hidden on Grafik Absensi when logged out (chart already has its own scope controls); Leaders see ONLY their own section */}
       {canManageAnyAttendance && (isAttendanceLeader && activeSection ? (

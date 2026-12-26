@@ -174,9 +174,9 @@ function AppShell() {
     setActiveTab('upload');
   };
 
-  // If user logs out while viewing Pengaturan, return cleanly to Dashboard (read-only)
+  // If user logs out while viewing Pengaturan or Input & Upload, return cleanly to Dashboard (read-only)
   useEffect(() => {
-    if (!user && activeTab === 'settings') {
+    if (!user && (activeTab === 'settings' || activeTab === 'upload')) {
       setActiveTab('dashboard');
     }
   }, [user, activeTab]);

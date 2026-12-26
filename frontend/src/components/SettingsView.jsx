@@ -56,6 +56,7 @@ export default function SettingsView({
 }) {
   const { user, isAdmin } = useAuth();
   const [subTab, setSubTab] = useState('users'); // 'users' | 'sections_shifts' | 'activity'
+  const [nonAdminTab, setNonAdminTab] = useState('profile'); // 'profile' | 'display'
   const [users, setUsers] = useState([]);
   const [allSections, setAllSections] = useState([]);
   const [allShifts, setAllShifts] = useState([]);
@@ -314,61 +315,88 @@ export default function SettingsView({
     ];
 
     return (
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Account Info + Admin Note */}
-        <div className="space-y-4 lg:col-span-7">
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-            {/* Profile Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-5">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2F5BE0] text-white shadow-xs">
-                  <UserIcon className="h-6 w-6" />
-                </div>
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900">{user.name}</h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {user.email || 'Akun Operasional USG Dress 2'}
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                <BadgeCheck className="h-3.5 w-3.5" />
-                {roleBadgeLabel(user.role)}
-              </span>
-            </div>
-
-            {/* 4 Core Account Fields */}
-            <div className="grid grid-cols-1 gap-3.5 p-6 sm:grid-cols-2">
-              {infoItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.label}
-                    className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4"
-                  >
-                    <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.iconBg}`}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-                        {item.label}
-                      </p>
-                      <p className="mt-0.5 text-sm font-bold break-words text-slate-900">
-                        {item.value}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+      <div className="space-y-5">
+        {/* Non-Admin Settings Navigation Tabs: Profil | Tampilan */}
+        <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs">
+          {[
+            { id: 'profile', label: 'Profil', icon: UserIcon },
+            { id: 'display', label: 'Preferensi Tampilan', icon: Monitor },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = nonAdminTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setNonAdminTab(tab.id)}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-[#2F5BE0] text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Right: Display Preferences (Saved in Browser) */}
-        <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
+        {nonAdminTab === 'profile' && (
+          <div className="max-w-3xl">
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+              {/* Profile Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-5">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2F5BE0] text-white shadow-xs">
+                    <UserIcon className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">{user.name}</h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {user.email || 'Akun Operasional USG Dress 2'}
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                  {roleBadgeLabel(user.role)}
+                </span>
+              </div>
+
+              {/* 4 Core Account Fields */}
+              <div className="grid grid-cols-1 gap-3.5 p-6 sm:grid-cols-2">
+                {infoItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.label}
+                      className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4"
+                    >
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.iconBg}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                          {item.label}
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold break-words text-slate-900">
+                          {item.value}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {nonAdminTab === 'display' && (
+          <div className="max-w-xl">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
             <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                 <Monitor className="h-4.5 w-4.5" />
@@ -459,7 +487,8 @@ export default function SettingsView({
               </div>
             </div>
           </div>
-        </div>
+          </div>
+        )}
       </div>
     );
   }

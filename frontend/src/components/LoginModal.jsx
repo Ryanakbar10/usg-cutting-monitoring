@@ -45,24 +45,22 @@ export default function LoginModal({ open, onClose, onSuccess }) {
       onSuccess?.(loggedInUser);
       onClose?.();
     } catch (err) {
-      if (!silent) {
-        setError(err.response?.data?.message || 'Sandi salah. Periksa kembali sandi akses Anda.');
-      }
+      setError(err.response?.data?.message || 'Password salah. Periksa kembali password Anda.');
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);
     }
   };
 
-  // Auto-login silently once user finishes typing a valid PIN/password (>= 4 chars)
+  // Auto-login once user pauses after typing a PIN/password (>= 4 chars)
   useEffect(() => {
     if (!open || user) return;
     const trimmed = password.trim();
     if (trimmed.length < 4) return;
 
     const timer = setTimeout(() => {
-      performLogin(trimmed, { silent: true });
-    }, 280);
+      performLogin(trimmed, { silent: false });
+    }, 550);
 
     return () => clearTimeout(timer);
   }, [password, open, user]);
@@ -154,7 +152,11 @@ export default function LoginModal({ open, onClose, onSuccess }) {
                     if (error) setError('');
                   }}
                   placeholder="Ketik sandi akses..."
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-10 pl-10 text-sm font-semibold tracking-widest text-slate-900 outline-none transition placeholder:tracking-normal placeholder:font-normal focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                  className={`w-full rounded-2xl border py-3 pr-10 pl-10 text-sm font-semibold tracking-widest text-slate-900 outline-none transition placeholder:font-normal placeholder:tracking-normal focus:bg-white focus:ring-4 ${
+                    error
+                      ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15'
+                      : 'border-slate-200 bg-slate-50/70 focus:border-blue-500 focus:ring-blue-500/10'
+                  }`}
                 />
                 <button
                   type="button"

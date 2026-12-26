@@ -32,7 +32,7 @@ export default function Sidebar({
 
   const productionItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
-    { id: 'upload', label: 'Input & Upload', icon: UploadCloud },
+    ...(user ? [{ id: 'upload', label: 'Input & Upload', icon: UploadCloud }] : []),
     { id: 'reports', label: 'Laporan', icon: BarChart3 },
   ];
 

@@ -37,24 +37,22 @@ export default function LoginAccessPanel({
       setError('');
       onSuccess?.(loggedInUser);
     } catch (err) {
-      if (!silent) {
-        setError(err.response?.data?.message || 'Sandi salah. Periksa kembali sandi akses Anda.');
-      }
+      setError(err.response?.data?.message || 'Password salah. Periksa kembali password Anda.');
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);
     }
   };
 
-  // Auto-login silently once user enters >= 4 characters
+  // Auto-login once user pauses after typing >= 4 characters
   useEffect(() => {
     if (user) return;
     const trimmed = password.trim();
     if (trimmed.length < 4) return;
 
     const timer = setTimeout(() => {
-      performLogin(trimmed, { silent: true });
-    }, 280);
+      performLogin(trimmed, { silent: false });
+    }, 550);
 
     return () => clearTimeout(timer);
   }, [password, user]);
@@ -119,7 +117,11 @@ export default function LoginAccessPanel({
                   if (error) setError('');
                 }}
                 placeholder="Ketik sandi akses Anda..."
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3.5 pr-11 pl-11 text-sm font-semibold tracking-widest text-slate-900 outline-none transition placeholder:font-normal placeholder:tracking-normal focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                className={`w-full rounded-2xl border py-3.5 pr-11 pl-11 text-sm font-semibold tracking-widest text-slate-900 outline-none transition placeholder:font-normal placeholder:tracking-normal focus:bg-white focus:ring-4 ${
+                  error
+                    ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15'
+                    : 'border-slate-200 bg-slate-50/70 focus:border-blue-500 focus:ring-blue-500/10'
+                }`}
               />
               <button
                 type="button"

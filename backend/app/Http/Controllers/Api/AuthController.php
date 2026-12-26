@@ -56,7 +56,7 @@ class AuthController extends Controller
 
         if (! $user) {
             return response()->json([
-                'message' => 'Sandi salah. Periksa kembali sandi akses Anda.',
+                'message' => 'Password salah. Periksa kembali password Anda.',
             ], 422);
         }
 
