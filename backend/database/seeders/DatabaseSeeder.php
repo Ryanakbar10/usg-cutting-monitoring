@@ -169,17 +169,17 @@ class DatabaseSeeder extends Seeder
             [
                 'code' => 'preparation',
                 'name' => 'Preparation',
-                'subtitle' => 'Indirect Staff — Tim Preparation',
+                'subtitle' => 'Direct Staff — Tim Preparation',
                 'unit' => 'Org',
                 'color' => '#0284C7',
-                'sort_order' => 9,
+                'sort_order' => 0,
                 'is_active' => false,
                 'scope' => 'attendance',
             ],
             [
                 'code' => 'record',
-                'name' => 'Record',
-                'subtitle' => 'Indirect Staff — Tim Record & Administrasi',
+                'name' => 'Record & Leader',
+                'subtitle' => 'Indirect Staff — Tim Record & Leader',
                 'unit' => 'Org',
                 'color' => '#7C3AED',
                 'sort_order' => 10,
@@ -242,16 +242,21 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 4) Ensure all 7 Leader Absensi accounts exist (5 Direct Cutting + 2 Indirect Staff)
+        // 4) Ensure all 7 Leader Absensi accounts exist (6 Direct Staff + 1 Indirect Staff)
         $leaders = [
+            ['code' => 'preparation', 'email' => 'leader.preparation@usg.co.id', 'name' => 'Leader Absensi Preparation', 'pin' => '4008', 'emp' => 'USG-ABS-08'],
             ['code' => 'spreading', 'email' => 'leader.spreading@usg.co.id', 'name' => 'Leader Absensi Spreading', 'pin' => '4001', 'emp' => 'USG-ABS-01'],
             ['code' => 'cutting', 'email' => 'leader.cutting@usg.co.id', 'name' => 'Leader Absensi Cutting', 'pin' => '4002', 'emp' => 'USG-ABS-02'],
             ['code' => 'numbering', 'email' => 'leader.numbering@usg.co.id', 'name' => 'Leader Absensi Numbering', 'pin' => '4003', 'emp' => 'USG-ABS-03'],
             ['code' => 'fuse', 'email' => 'leader.fuse@usg.co.id', 'name' => 'Leader Absensi Fuse', 'pin' => '4004', 'emp' => 'USG-ABS-04'],
             ['code' => 'special_process', 'email' => 'leader.special_process@usg.co.id', 'name' => 'Leader Absensi Spesial Proses', 'pin' => '4005', 'emp' => 'USG-ABS-05'],
-            ['code' => 'preparation', 'email' => 'leader.preparation@usg.co.id', 'name' => 'Leader Absensi Preparation', 'pin' => '4008', 'emp' => 'USG-ABS-08'],
-            ['code' => 'record', 'email' => 'leader.record@usg.co.id', 'name' => 'Leader Absensi Record', 'pin' => '4009', 'emp' => 'USG-ABS-09'],
+            ['code' => 'record', 'email' => 'leader.record@usg.co.id', 'name' => 'Leader Absensi Record & Leader', 'pin' => '4009', 'emp' => 'USG-ABS-09'],
         ];
+
+        // Keep existing Record attendance leader name synced to Record & Leader without touching password
+        User::where('email', 'leader.record@usg.co.id')
+            ->where('name', 'Leader Absensi Record')
+            ->update(['name' => 'Leader Absensi Record & Leader']);
 
         $created = 0;
         foreach ($leaders as $item) {

@@ -8,17 +8,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Section extends Model
 {
     public const ATTENDANCE_CODES = [
+        'preparation',
         'spreading',
         'cutting',
         'numbering',
         'fuse',
         'special_process',
-        'preparation',
         'record',
     ];
 
     public const INDIRECT_CODES = [
-        'preparation',
         'record',
     ];
 

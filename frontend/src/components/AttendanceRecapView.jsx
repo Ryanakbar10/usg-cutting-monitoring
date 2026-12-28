@@ -21,16 +21,16 @@ import {
 } from '../utils/generateAttendancePDF';
 
 const ATTENDANCE_SECTION_CODES = [
+  'preparation',
   'spreading',
   'cutting',
   'numbering',
   'fuse',
   'special_process',
-  'preparation',
   'record',
 ];
 
-const INDIRECT_SECTION_CODES = ['preparation', 'record'];
+const INDIRECT_SECTION_CODES = ['record'];
 
 const STATUS_OPTIONS = [
   { code: 'H', short: '✓', label: 'Hadir', desc: 'Hadir bekerja', badgeCls: 'bg-emerald-100 text-emerald-800' },
@@ -217,7 +217,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
           <div>
             <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              Direct Staff — Cutting
+              Direct Staff
             </p>
             <div className="flex flex-wrap gap-1.5">
               {directSections.map((sec) => {
@@ -265,7 +265,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           {indirectSections.length > 0 && (
             <div className="border-t border-slate-100 pt-3">
               <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                Indirect Staff (Preparation &amp; Record)
+                Indirect Staff
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {indirectSections.map((sec) => {

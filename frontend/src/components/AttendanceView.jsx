@@ -33,16 +33,16 @@ import { formatDateID, getTodayISO } from '../utils/formatters';
 import AttendanceChartCard from './AttendanceChartCard';
 
 const ATTENDANCE_SECTION_CODES = [
+  'preparation',
   'spreading',
   'cutting',
   'numbering',
   'fuse',
   'special_process',
-  'preparation',
   'record',
 ];
 
-const INDIRECT_SECTION_CODES = ['preparation', 'record'];
+const INDIRECT_SECTION_CODES = ['record'];
 
 const STATUS_OPTIONS = [
   {
@@ -776,14 +776,14 @@ export default function AttendanceView({
             </div>
           </div>
           <span className="rounded-xl bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
-            {activeSection.staff_group === 'indirect' ? 'Indirect Staff' : 'Direct Staff — Cutting'}
+            {activeSection.staff_group === 'indirect' ? 'Indirect Staff' : 'Direct Staff'}
           </span>
         </div>
       ) : (
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              Direct Staff — Cutting
+              Direct Staff
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -842,7 +842,7 @@ export default function AttendanceView({
           {indirectSections.length > 0 && (
             <div className="border-t border-slate-100 pt-3">
               <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                Indirect Staff (Preparation &amp; Record)
+                Indirect Staff
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {indirectSections.map((sec) => {
