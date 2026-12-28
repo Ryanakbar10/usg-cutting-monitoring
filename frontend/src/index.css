@@ -171,9 +171,9 @@ html.dark .border-slate-300 {
   border-color: #253454 !important;
 }
 
-html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-html.dark .divide-slate-100\/80 > :not([hidden]) ~ :not([hidden]),
-html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+html.dark .divide-slate-100 > *,
+html.dark .divide-slate-100\/80 > *,
+html.dark .divide-slate-200 > * {
   border-color: #202e4c !important;
 }
 
