@@ -200,12 +200,9 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
             />
             <div>
               <p className="text-xs font-bold text-slate-900">
-                Section Anda: {activeSection.name}
-                {activeSection.code === 'special_process' ? ' (Repinning + Check & Replace)' : ''}
-                {activeSection.staff_group === 'indirect' ? ' — Indirect Staff' : ''}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                Menampilkan rekap absensi bulanan khusus tim yang Anda kelola.
+                Section: {activeSection.name}
+                {activeSection.code === 'special_process' ? ' (Repinning + C&R)' : ''}
+                {activeSection.staff_group === 'indirect' ? ' • Indirect Staff' : ''}
               </p>
             </div>
           </div>
@@ -388,15 +385,10 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
               DAFTAR ABSENSI OPERATOR — {activeSection?.name?.toUpperCase() || ''}
             </h3>
             <p className="text-[11px] text-slate-500">
-              Leader: <strong>{monthlyData?.leader_name || '-'}</strong> • Bulan:{' '}
+              Leader: <strong>{monthlyData?.leader_name || '-'}</strong> •{' '}
               <strong>{formatMonthLabel(selectedMonth)}</strong>
             </p>
           </div>
-          {onOpenDateInAttendance && (
-            <span className="text-[11px] text-slate-400">
-              Klik nomor tanggal di tabel untuk langsung membuka Absensi Harian hari tersebut.
-            </span>
-          )}
         </div>
 
         {loading ? (
@@ -405,8 +397,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           </p>
         ) : !monthlyData?.rows?.length ? (
           <p className="px-5 py-10 text-center text-xs text-slate-400">
-            Belum ada operator terdaftar pada tim {activeSection?.name}. Tambahkan operator di menu{' '}
-            <strong>Absensi → Daftar Operator</strong>.
+            Belum ada operator di {activeSection?.name}.
           </p>
         ) : (
           <div className="overflow-x-auto">

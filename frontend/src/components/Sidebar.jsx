@@ -30,9 +30,12 @@ export default function Sidebar({
   const { isInstalled, installing, platform, triggerInstall } = usePwaInstall();
   const [guideOpen, setGuideOpen] = useState(false);
 
+  const canSeeUploadMenu =
+    user?.role === 'leader' || user?.role === 'ppic' || user?.role === 'manager';
+
   const productionItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
-    ...(user ? [{ id: 'upload', label: 'Input & Upload', icon: UploadCloud }] : []),
+    ...(canSeeUploadMenu ? [{ id: 'upload', label: 'Input & Upload', icon: UploadCloud }] : []),
     { id: 'reports', label: 'Laporan', icon: BarChart3 },
   ];
 
@@ -163,10 +166,7 @@ export default function Sidebar({
                       {installing ? 'Memasang...' : 'Pasang Aplikasi'}
                     </span>
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-emerald-300">
-                    Instal
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
                 </button>
               )}
 

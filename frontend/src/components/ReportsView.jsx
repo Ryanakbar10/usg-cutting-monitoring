@@ -595,12 +595,7 @@ export default function ReportsView({
           {/* B. Rincian per Lot */}
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">B. Rincian per Lot</h3>
-                <p className="text-xs text-slate-500">
-                  Otomatis dicetak pada halaman ke-2 (dan seterusnya) pada file PDF A4 Landscape.
-                </p>
-              </div>
+              <h3 className="text-sm font-bold text-slate-900">B. Rincian per Lot</h3>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
                 {lotRows.length} LOT
               </span>

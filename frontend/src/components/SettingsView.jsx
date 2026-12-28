@@ -408,9 +408,6 @@ export default function SettingsView({
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Preferensi Tampilan</h3>
-                <p className="text-[11px] text-slate-500">
-                  Tersimpan otomatis di browser perangkat ini.
-                </p>
               </div>
             </div>
 
@@ -423,7 +420,7 @@ export default function SettingsView({
                   ) : (
                     <Sun className="h-3.5 w-3.5 text-amber-500" />
                   )}
-                  Tema Tampilan
+                  Tema
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -451,9 +448,6 @@ export default function SettingsView({
                     <span>Mode Malam</span>
                   </button>
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-400">
-                  Sinkron otomatis dengan tombol Mode Malam di Dashboard utama.
-                </p>
               </div>
 
               {/* Font Size Switcher */}
@@ -464,9 +458,9 @@ export default function SettingsView({
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { id: 'small', label: 'Kecil', sub: 'Ringkas (88%)', sizeCls: 'text-[11px]' },
-                    { id: 'normal', label: 'Normal', sub: 'Standar (100%)', sizeCls: 'text-xs' },
-                    { id: 'large', label: 'Besar', sub: 'Lega (112%)', sizeCls: 'text-sm' },
+                    { id: 'small', label: 'Kecil', sub: '88%', sizeCls: 'text-[11px]' },
+                    { id: 'normal', label: 'Normal', sub: '100%', sizeCls: 'text-xs' },
+                    { id: 'large', label: 'Besar', sub: '112%', sizeCls: 'text-sm' },
                   ].map((opt) => {
                     const active = textSize === opt.id;
                     return (
@@ -486,9 +480,6 @@ export default function SettingsView({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-400">
-                  Mengatur skala huruf &amp; angka di seluruh halaman sesuai kenyamanan mata.
-                </p>
               </div>
             </div>
           </div>
@@ -677,14 +668,11 @@ export default function SettingsView({
                 type="password"
                 required
                 minLength={4}
-                placeholder="Sandi / PIN Unik (min. 4 karakter)"
+                placeholder="Password / PIN Unik (min. 4 karakter)"
                 value={newUser.password}
                 onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-500"
               />
-              <p className="mt-1 text-[10px] text-slate-400">
-                Sandi harus unik karena dipakai langsung untuk login otomatis tanpa email.
-              </p>
             </div>
             <select
               value={newUser.role}
@@ -766,10 +754,10 @@ export default function SettingsView({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            title="Ganti Sandi"
+                            title="Ganti Password"
                             onClick={async () => {
                               const nextPin = window.prompt(
-                                `Masukkan sandi / PIN baru untuk ${u.name} (min. 4 karakter, unik):`
+                                `Masukkan password / PIN baru untuk ${u.name} (min. 4 karakter, unik):`
                               );
                               if (!nextPin || !nextPin.trim()) return;
                               setError('');

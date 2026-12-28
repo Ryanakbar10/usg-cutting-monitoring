@@ -640,11 +640,10 @@ export default function PlanCutView({
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                    Import Target Harian 1 Bulan dari Excel / ODS WIP
+                    Import Target WIP (1 Bulan)
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Upload file <strong>WIP Cutting Dress 2</strong> (.ods / .xlsx) — sistem otomatis membaca sheet{' '}
-                    <strong>SUMMARRY_</strong> dan mengisi target tanggal 1 s/d akhir bulan untuk semua section.
+                    Sheet <strong>SUMMARRY_</strong> (.ods / .xlsx)
                   </p>
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
@@ -717,11 +716,8 @@ export default function PlanCutView({
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Target Produksi Harian — {formatDateID(wipEditDate)}
+                  Target Harian — {formatDateID(wipEditDate)}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Klik tanggal mana saja pada tabel rekap bulanan di bawah untuk melihat atau mengubah target tanggal tersebut.
-                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -810,9 +806,6 @@ export default function PlanCutView({
                     <h3 className="text-base font-bold text-slate-900">
                       Rekap Target &amp; Aktual Bulanan (WIP)
                     </h3>
-                    <p className="text-xs text-slate-500">
-                      Pantau target &amp; aktual tanggal sebelumnya hingga akhir bulan. Klik baris tanggal untuk mengedit.
-                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">

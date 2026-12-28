@@ -545,7 +545,7 @@ export default function DashboardView({
             ) : (
               <div>
                 <p className="mb-2 text-[11px] text-slate-500">
-                  Kehadiran tanggal <strong>{formatDateID(selectedDate || data?.date)}</strong> (8 Tim Direct &amp; Indirect)
+                  <strong>{formatDateID(selectedDate || data?.date)}</strong>
                 </p>
                 <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[320px] text-xs'}`}>
                   <thead>

@@ -445,11 +445,10 @@ export default function SectionDetailModal({
                     )}
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                    Plan Hari Ini tgl <strong className="text-slate-800 dark:text-slate-100">{formatDateID(selectedDate)}</strong>
+                    <strong className="text-slate-800 dark:text-slate-100">{formatDateID(selectedDate)}</strong>
                     {pendingInfo?.carry_over_count > 0
-                      ? ` (+ ${pendingInfo.carry_over_count} lanjutan belum selesai dari hari sebelumnya)`
-                      : ''}{' '}
-                    — otomatis berubah ke <strong className="text-slate-800 dark:text-slate-100">Running</strong> setelah dikerjakan.
+                      ? ` • +${pendingInfo.carry_over_count} lanjutan`
+                      : ''}
                   </p>
                 </div>
 

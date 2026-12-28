@@ -121,12 +121,10 @@ export default function AttendanceChartCard({
         className={`flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center ${heightClass}`}
       >
         <p className="text-xs font-bold text-slate-600">
-          Belum ada data absensi tercatat pada bulan ini
+          Belum ada data absensi bulan ini
         </p>
-        <p className="mt-1 max-w-sm text-[11px] text-slate-400">
-          Total Manpower aktif: <strong>{totalMp} orang</strong>. Setelah Leader Section mengisi
-          absensi harian di menu <strong>Absensi</strong>, 3 kurva (Present/Total MP, Total Absensi,
-          dan Absen − H2 &amp; SL) otomatis tampil di sini.
+        <p className="mt-1 text-[11px] text-slate-400">
+          Total MP aktif: <strong>{totalMp} org</strong>
         </p>
       </div>
     );

@@ -191,43 +191,43 @@ function AppShell() {
       user?.role === 'ppic'
         ? {
             title: 'Plan Cut & Target WIP',
-            subtitle: 'Jadwal Potong Harian & Target Bulanan — Cutting Dress 2',
+            subtitle: 'Jadwal potong & target bulanan',
           }
         : user?.role === 'manager'
           ? {
-              title: 'Input Cutting, Plan Cut & WIP (Mode Lihat)',
-              subtitle: 'Pantau Input Output Cutting, Jadwal Plan Cut & Target WIP — Cutting Dress 2',
+              title: 'Input Cutting, Plan Cut & WIP',
+              subtitle: 'Mode lihat — Cutting Dress 2',
             }
           : user?.role === 'leader'
             ? {
-                title: 'Input & Upload — Cutting',
-                subtitle: 'Input, upload Excel/ODS & edit seluruh section — Cutting Dress 2',
+                title: 'Input & Upload Cutting',
+                subtitle: 'Input & upload output section',
               }
             : {
-                title: 'Input & Upload Data',
-                subtitle: 'Masuk dengan sandi Petugas Input Cutting atau Petugas WIP & Plan Cut',
+                title: 'Input & Upload',
+                subtitle: 'Cutting Dress 2',
               },
     reports: {
       title: 'Laporan Produksi',
-      subtitle: 'Rekap per Style, No. LOT, Panel & Catatan — Cutting Dress 2',
+      subtitle: 'Rekap Style, No. LOT & Catatan',
     },
     attendance: {
       title: 'Absensi Karyawan',
-      subtitle: 'Absensi Harian, Grafik & Daftar Operator — Cutting Dress 2',
+      subtitle: 'Cutting Dress 2',
     },
     attendance_recap: {
       title: 'Rekap Absensi Bulanan',
-      subtitle: 'Matriks Tanggal 1–31, Preview & Download PDF / Excel — Cutting Dress 2',
+      subtitle: 'Matriks 1–31 • PDF & Excel',
     },
     settings:
       user && user.role !== 'admin'
         ? {
-            title: 'Informasi Akun',
-            subtitle: 'Detail Akun & Wewenang Akses — Cutting Dress 2',
+            title: 'Pengaturan',
+            subtitle: 'Profil & preferensi tampilan',
           }
         : {
             title: 'Pengaturan Sistem',
-            subtitle: 'Kelola Akun, Section, Log Aktivitas & Backup — Cutting Dress 2',
+            subtitle: 'Akun, Section, Log & Backup',
           },
   }[activeTab];
 

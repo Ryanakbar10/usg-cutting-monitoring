@@ -674,12 +674,9 @@ export default function AttendanceView({
             />
             <div>
               <p className="text-xs font-bold text-slate-900">
-                Section Anda: {activeSection.name}
-                {activeSection.code === 'special_process' ? ' (Repinning + Check & Replace)' : ''}
-                {activeSection.staff_group === 'indirect' ? ' — Indirect Staff' : ''}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                Tampilan difokuskan khusus untuk tim yang Anda kelola.
+                Section: {activeSection.name}
+                {activeSection.code === 'special_process' ? ' (Repinning + C&R)' : ''}
+                {activeSection.staff_group === 'indirect' ? ' • Indirect Staff' : ''}
               </p>
             </div>
           </div>
@@ -955,13 +952,13 @@ export default function AttendanceView({
               <div className="px-5 py-10 text-center">
                 <Users className="mx-auto h-9 w-9 text-slate-300" />
                 <p className="mt-2 text-xs font-semibold text-slate-600">
-                  Belum ada daftar operator terdaftar untuk section {activeSection?.name}.
+                  Belum ada operator di {activeSection?.name}.
                 </p>
-                <p className="mt-1 text-[11px] text-slate-400">
-                  {canEditActive
-                    ? 'Buka tab "Daftar Operator" untuk menambahkan nama & NIK operator (bisa ketik, paste, atau import Excel).'
-                    : 'Minta Leader Section atau Admin untuk mendaftarkan nama operator section ini.'}
-                </p>
+                {canEditActive && (
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Tambahkan melalui tab Daftar Operator.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -1183,15 +1180,9 @@ export default function AttendanceView({
           {/* Main 3-Curve Line Chart */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Grafik Tren Kehadiran &amp; Absensi — {formatMonthLabel(selectedMonth)}
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  Perbandingan harian: <strong>Present / Total MP</strong>,{' '}
-                  <strong>Total Absensi</strong>, dan <strong>Total Absen − (Cuti H2 + Sakit Lama)</strong>.
-                </p>
-              </div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Grafik Absensi — {formatMonthLabel(selectedMonth)}
+              </h3>
             </div>
 
             <AttendanceChartCard
@@ -1205,11 +1196,8 @@ export default function AttendanceView({
           {/* Breakdown of Absence Causes for the Month */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <h3 className="text-sm font-bold text-slate-900">
-              Komposisi Penyebab Tidak Hadir — {formatMonthLabel(selectedMonth)}
+              Rincian Tidak Hadir — {formatMonthLabel(selectedMonth)}
             </h3>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Total akumulasi hari-orang tidak hadir berdasarkan kode keterangan resmi PT USG.
-            </p>
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
               {STATUS_OPTIONS.filter((s) => s.code !== 'H').map((opt) => {
                 const val = Number(analyticsData?.kpi?.totals_by_code?.[opt.code] || 0);
@@ -1246,11 +1234,8 @@ export default function AttendanceView({
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     <UserPlus className="h-4 w-4 text-blue-600" />
-                    Tambah Operator — Section {activeSection?.name || ''}
+                    Tambah Operator — {activeSection?.name || ''}
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Daftarkan nama &amp; NIK operator yang akan muncul di daftar absensi harian.
-                  </p>
                 </div>
 
                 <button

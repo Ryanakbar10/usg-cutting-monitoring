@@ -115,7 +115,7 @@ export default function LoginModal({ open, onClose, onSuccess }) {
         <div className="p-6">
           <h2 className="text-lg font-extrabold text-slate-900">Masuk ke Sistem</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Ketik sandi akses Anda, sistem akan masuk otomatis sesuai wewenang akun.
+            Masukkan password akses Anda.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -127,7 +127,7 @@ export default function LoginModal({ open, onClose, onSuccess }) {
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-700">Sandi Akses</label>
+                <label className="text-xs font-bold text-slate-700">Password</label>
                 <div className="flex items-center gap-1.5" aria-hidden="true">
                   {[0, 1, 2, 3].map((idx) => (
                     <span
@@ -151,7 +151,7 @@ export default function LoginModal({ open, onClose, onSuccess }) {
                     setPassword(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Ketik sandi akses..."
+                  placeholder="Masukkan password..."
                   className={`w-full rounded-2xl border py-3 pr-10 pl-10 text-sm font-semibold tracking-widest text-slate-900 outline-none transition placeholder:font-normal placeholder:tracking-normal focus:bg-white focus:ring-4 ${
                     error
                       ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15'

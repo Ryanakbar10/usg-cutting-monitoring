@@ -551,12 +551,6 @@ export default function UploadInputView({
             <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
               Pilih Section Produksi
             </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              <strong className="text-slate-700">{user.name}</strong> —{' '}
-              {isReadOnlyManager
-                ? 'pilih section untuk memantau riwayat upload & rincian output (Mode Lihat).'
-                : 'pilih section yang akan diisi, diunggah, atau diedit.'}
-            </p>
           </div>
 
           <input
@@ -1435,11 +1429,6 @@ export default function UploadInputView({
               <h3 className="text-base font-bold text-slate-900">
                 Riwayat Upload — {activeSection?.name}
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {allowed
-                  ? 'Klik Edit Isi untuk membuka & mengedit baris dari file yang sudah diunggah, atau hapus seluruh batch.'
-                  : 'Klik Lihat Isi untuk memfilter tabel rincian berdasarkan file yang diunggah (Mode Lihat).'}
-              </p>
 
               <div className="mt-4 max-h-96 space-y-2.5 overflow-y-auto pr-1">
                 {batches.length === 0 ? (
@@ -1508,14 +1497,9 @@ export default function UploadInputView({
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
                   {filterBatch
-                    ? `Isi File Upload: ${filterBatch.file_name}`
-                    : `Data ${activeSection?.name} Terunggah (${prodDate})`}
+                    ? `Isi File: ${filterBatch.file_name}`
+                    : `Data ${activeSection?.name} (${prodDate})`}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {allowed
-                    ? 'Klik tombol Edit pada baris mana pun untuk memperbaiki qty, No. LOT, panel, atau catatan defect.'
-                    : 'Menampilkan seluruh rincian output section pada tanggal/batch terpilih (Mode Lihat).'}
-                </p>
               </div>
               {filterBatch && (
                 <button

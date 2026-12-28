@@ -10,8 +10,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginAccessPanel({
-  title = 'Masuk ke Sistem Produksi',
-  subtitle = 'Ketik sandi akses Anda — sistem otomatis mengenali peran & langsung membuka akses.',
+  title = 'Masuk ke Sistem',
+  subtitle = 'Masukkan password akses Anda.',
   onSuccess,
 }) {
   const { user, login } = useAuth();
@@ -90,7 +90,7 @@ export default function LoginAccessPanel({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-700">Sandi Akses</label>
+              <label className="text-xs font-bold text-slate-700">Password</label>
               {/* Live 4-dot PIN Progress Indicator */}
               <div className="flex items-center gap-1.5" aria-hidden="true">
                 {[0, 1, 2, 3].map((idx) => (
@@ -116,7 +116,7 @@ export default function LoginAccessPanel({
                   setPassword(e.target.value);
                   if (error) setError('');
                 }}
-                placeholder="Ketik sandi akses Anda..."
+                placeholder="Masukkan password..."
                 className={`w-full rounded-2xl border py-3.5 pr-11 pl-11 text-sm font-semibold tracking-widest text-slate-900 outline-none transition placeholder:font-normal placeholder:tracking-normal focus:bg-white focus:ring-4 ${
                   error
                     ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15'
@@ -147,16 +147,11 @@ export default function LoginAccessPanel({
               </>
             ) : (
               <>
-                <span>Masuk Sekarang</span>
+                <span>Masuk</span>
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
           </button>
-
-          <div className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-            <span>Akses tervalidasi otomatis — Cutting Dress 2</span>
-          </div>
         </form>
       </div>
     </div>
