@@ -254,7 +254,7 @@ function AppShell() {
     },
     attendance_recap: {
       title: L('Rekap Absensi Bulanan', 'Monthly Attendance Recap'),
-      subtitle: L('Matriks 1–31 • PDF & Excel', 'Day 1–31 Matrix • PDF & Excel'),
+      subtitle: L('Per Bulan • PDF & Excel', 'Monthly • PDF & Excel'),
     },
     settings:
       user && user.role !== 'admin'

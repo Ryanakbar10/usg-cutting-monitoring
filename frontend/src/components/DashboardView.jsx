@@ -288,7 +288,7 @@ export default function DashboardView({
                 <h3 className="hidden text-sm font-bold text-slate-800 sm:block">
                   {chartMode === 'production'
                     ? L('Perkembangan Produksi', 'Production Trend')
-                    : L('Grafik Absensi (Tgl 1–31)', 'Attendance Chart (Day 1–31)')}
+                    : L('Grafik Absensi', 'Attendance Chart')}
                 </h3>
               )}
             </div>

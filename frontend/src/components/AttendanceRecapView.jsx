@@ -255,7 +255,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
             }`}
           >
             <Users className="h-3.5 w-3.5" />
-            {L('Rekap Per Tim (Tgl 1–31)', 'By Team (Day 1–31)')}
+            {L('Per Tim', 'By Team')}
           </button>
           <button
             type="button"
@@ -267,7 +267,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            {L('Ringkasan Semua Tim (Gabungan)', 'All Teams Summary (Combined)')}
+            {L('Semua Tim', 'All Teams')}
           </button>
         </div>
       )}
@@ -468,11 +468,11 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">
-                {L('REKAP ABSENSI BULANAN GABUNGAN — SEMUA TIM', 'COMBINED MONTHLY ATTENDANCE RECAP — ALL TEAMS')}
+                {L('REKAP ABSENSI BULANAN', 'MONTHLY ATTENDANCE RECAP')}
               </h3>
               <p className="text-[11px] text-slate-500">
                 <strong>{formatMonthLang(selectedMonth, lang)}</strong> •{' '}
-                {L('Klik baris tim untuk melihat rincian tanggal 1–31', 'Click any team row to open Day 1–31 details')}
+                {L('Klik tim untuk lihat detail', 'Click a team for details')}
               </p>
             </div>
             {combinedData?.grand_total && (
