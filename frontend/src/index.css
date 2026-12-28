@@ -115,6 +115,7 @@ html.dark .bg-indigo-100 {
 }
 
 html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/80,
 html.dark .bg-emerald-50\/60,
 html.dark .bg-emerald-50\/50,
 html.dark .bg-emerald-50\/40,
@@ -142,6 +143,9 @@ html.dark .bg-orange-100 {
 }
 
 html.dark .bg-rose-50,
+html.dark .bg-rose-50\/80,
+html.dark .bg-rose-50\/60,
+html.dark .bg-rose-50\/50,
 html.dark .bg-rose-50\/40,
 html.dark .bg-rose-100 {
   background-color: rgba(244, 63, 94, 0.16) !important;
@@ -202,9 +206,20 @@ html.dark .ring-slate-200 {
   --tw-ring-color: #334155 !important;
 }
 
+html.dark .ring-blue-50\/70,
 html.dark .ring-blue-100,
 html.dark .ring-blue-200 {
-  --tw-ring-color: rgba(59, 130, 246, 0.4) !important;
+  --tw-ring-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+html.dark .ring-rose-50\/70,
+html.dark .ring-rose-100,
+html.dark .ring-rose-200 {
+  --tw-ring-color: rgba(244, 63, 94, 0.35) !important;
+}
+
+html.dark .ring-white {
+  --tw-ring-color: #131c31 !important;
 }
 
 html.dark .ring-emerald-100,

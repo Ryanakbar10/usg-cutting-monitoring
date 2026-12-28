@@ -64,17 +64,30 @@ export default function HolidayCalendarPanel() {
     return map;
   }, [holidays]);
 
+  const selectedIsSunday = useMemo(() => {
+    if (!selectedDate) return false;
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    if (!y || !m || !d) return false;
+    return new Date(y, m - 1, d).getDay() === 0;
+  }, [selectedDate]);
+
   // Populate editor form whenever selectedDate or holidayMap changes
   useEffect(() => {
     const existing = holidayMap[selectedDate];
     if (existing) {
       setFormName(existing.name || '');
-      setFormType(existing.type === 'company' ? 'company' : 'national');
+      setFormType(
+        existing.type === 'workday'
+          ? 'workday'
+          : existing.type === 'company'
+            ? 'company'
+            : 'national'
+      );
     } else {
-      setFormName('');
-      setFormType('company');
+      setFormName(selectedIsSunday ? 'Lembur / Hari Kerja Pengganti' : '');
+      setFormType(selectedIsSunday ? 'workday' : 'company');
     }
-  }, [selectedDate, holidayMap]);
+  }, [selectedDate, holidayMap, selectedIsSunday]);
 
   const selectedHoliday = holidayMap[selectedDate] || null;
 
@@ -130,13 +143,21 @@ export default function HolidayCalendarPanel() {
 
   const handleDeleteHoliday = async (hol) => {
     if (!hol?.id) return;
+    const isWorkday = hol.type === 'workday';
     const ok = await confirm({
-      title: L('Hapus Hari Libur', 'Remove Holiday'),
-      message: L(
-        `Hapus libur "${hol.name}" (${hol.holiday_date}) dan kembalikan menjadi hari kerja?`,
-        `Remove holiday "${hol.name}" (${hol.holiday_date}) and restore as a normal workday?`
-      ),
-      confirmText: L('Ya, Hapus', 'Yes, Remove'),
+      title: isWorkday
+        ? L('Kembalikan ke Libur Minggu', 'Restore Sunday Holiday')
+        : L('Hapus Hari Libur', 'Remove Holiday'),
+      message: isWorkday
+        ? L(
+            `Batalkan jadwal masuk/lembur "${hol.name}" (${hol.holiday_date}) dan kembalikan menjadi hari libur Minggu?`,
+            `Cancel overtime/workday "${hol.name}" (${hol.holiday_date}) and restore Sunday day off?`
+          )
+        : L(
+            `Hapus libur "${hol.name}" (${hol.holiday_date}) dan kembalikan menjadi hari kerja?`,
+            `Remove holiday "${hol.name}" (${hol.holiday_date}) and restore as a normal workday?`
+          ),
+      confirmText: isWorkday ? L('Ya, Kembalikan', 'Yes, Restore') : L('Ya, Hapus', 'Yes, Remove'),
       cancelText: L('Batal', 'Cancel'),
       tone: 'danger',
     });
@@ -239,10 +260,13 @@ export default function HolidayCalendarPanel() {
               const isSelected = cell.iso === selectedDate;
               const isNat = cell.holiday?.type === 'national';
               const isComp = cell.holiday?.type === 'company';
+              const isWorkday = cell.holiday?.type === 'workday';
 
               let cellCls =
                 'border-slate-200/80 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/40';
-              if (isNat) {
+              if (isWorkday) {
+                cellCls = 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:border-emerald-500';
+              } else if (isNat) {
                 cellCls = 'border-rose-200 bg-rose-50 text-rose-800 hover:border-rose-400';
               } else if (isComp) {
                 cellCls = 'border-amber-200 bg-amber-50 text-amber-900 hover:border-amber-400';
@@ -294,6 +318,10 @@ export default function HolidayCalendarPanel() {
               <span className="h-3 w-3 rounded border border-rose-200 bg-rose-50/60" />
               {L('Hari Minggu', 'Sunday')}
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded border border-emerald-300 bg-emerald-100" />
+              {L('Masuk / Lembur (Minggu)', 'Overtime / Workday (Sun)')}
+            </span>
           </div>
         </div>
 
@@ -307,8 +335,12 @@ export default function HolidayCalendarPanel() {
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-sm font-bold text-slate-900">
                 {selectedHoliday
-                  ? L('Edit Hari Libur', 'Edit Holiday')
-                  : L('Tandai Tanggal Merah', 'Mark Holiday Date')}
+                  ? selectedHoliday.type === 'workday'
+                    ? L('Edit Jadwal Masuk / Lembur', 'Edit Overtime / Workday')
+                    : L('Edit Hari Libur', 'Edit Holiday')
+                  : selectedIsSunday
+                    ? L('Atur Hari Minggu (Masuk / Lembur)', 'Set Sunday (Overtime / Workday)')
+                    : L('Tandai Tanggal Merah', 'Mark Holiday Date')}
               </h4>
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
                 {formatDateLang(selectedDate, lang)}
@@ -351,13 +383,29 @@ export default function HolidayCalendarPanel() {
 
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                {L('Jenis Libur', 'Holiday Type')}
+                {L('Status Tanggal', 'Date Status')}
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className={`grid gap-2 ${selectedIsSunday ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                {selectedIsSunday && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormType('workday');
+                      if (!formName.trim()) setFormName('Lembur / Hari Kerja Pengganti');
+                    }}
+                    className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                      formType === 'workday'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {L('Masuk / Lembur', 'Overtime / Work')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setFormType('national')}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
                     formType === 'national'
                       ? 'border-rose-500 bg-rose-50 text-rose-700'
                       : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
@@ -368,7 +416,7 @@ export default function HolidayCalendarPanel() {
                 <button
                   type="button"
                   onClick={() => setFormType('company')}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
                     formType === 'company'
                       ? 'border-amber-500 bg-amber-50 text-amber-800'
                       : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
@@ -383,14 +431,20 @@ export default function HolidayCalendarPanel() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
+                  formType === 'workday'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-[#2F5BE0] hover:bg-blue-700'
+                }`}
               >
                 {selectedHoliday ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                 {saving
                   ? L('Menyimpan...', 'Saving...')
                   : selectedHoliday
                     ? L('Simpan Perubahan', 'Save Changes')
-                    : L('Tandai Sebagai Libur', 'Mark as Holiday')}
+                    : formType === 'workday'
+                      ? L('Jadikan Hari Masuk / Lembur', 'Set as Overtime / Workday')
+                      : L('Tandai Sebagai Libur', 'Mark as Holiday')}
               </button>
 
               {selectedHoliday && (
@@ -401,7 +455,9 @@ export default function HolidayCalendarPanel() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  {L('Jadikan Hari Kerja', 'Set Workday')}
+                  {selectedHoliday.type === 'workday'
+                    ? L('Kembalikan Libur', 'Restore Off')
+                    : L('Jadikan Hari Kerja', 'Set Workday')}
                 </button>
               )}
             </div>
@@ -467,14 +523,18 @@ export default function HolidayCalendarPanel() {
                           <span>{formatDateLang(dateKey, lang)}</span>
                           <span
                             className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                              h.type === 'company'
-                                ? 'bg-amber-50 text-amber-700'
-                                : 'bg-rose-50 text-rose-700'
+                              h.type === 'workday'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : h.type === 'company'
+                                  ? 'bg-amber-50 text-amber-700'
+                                  : 'bg-rose-50 text-rose-700'
                             }`}
                           >
-                            {h.type === 'company'
-                              ? L('Pabrik/Cuti', 'Company')
-                              : L('Nasional', 'National')}
+                            {h.type === 'workday'
+                              ? L('Masuk/Lembur', 'Overtime')
+                              : h.type === 'company'
+                                ? L('Pabrik/Cuti', 'Company')
+                                : L('Nasional', 'National')}
                           </span>
                         </div>
                       </div>

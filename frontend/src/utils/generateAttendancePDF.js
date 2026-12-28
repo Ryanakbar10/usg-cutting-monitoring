@@ -131,12 +131,18 @@ function createAttendancePdfDoc(monthlyData) {
   const headRow2 = [];
   for (let d = 1; d <= daysInMonth; d++) {
     const dayObj = days[d - 1];
-    const isRedDay = Boolean(dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day);
+    const isWorkdayOverride = Boolean(dayObj?.is_workday_override);
+    const isRedDay =
+      dayObj?.is_red_day !== undefined
+        ? Boolean(dayObj.is_red_day)
+        : Boolean((dayObj?.is_sunday && !isWorkdayOverride) || dayObj?.is_holiday);
     headRow2.push({
       content: String(d),
-      styles: isRedDay
-        ? { fillColor: [254, 205, 211], textColor: [159, 18, 57], halign: 'center' }
-        : { fillColor: [30, 58, 138], textColor: [255, 255, 255], halign: 'center' },
+      styles: isWorkdayOverride
+        ? { fillColor: [209, 250, 229], textColor: [6, 95, 70], halign: 'center' }
+        : isRedDay
+          ? { fillColor: [254, 205, 211], textColor: [159, 18, 57], halign: 'center' }
+          : { fillColor: [30, 58, 138], textColor: [255, 255, 255], halign: 'center' },
     });
   }
   SUMMARY_CODES.forEach((code) => {
@@ -263,7 +269,11 @@ function createAttendancePdfDoc(monthlyData) {
           data.cell.styles.fillColor = STATUS_COLORS[rawCode].fill;
           data.cell.styles.textColor = STATUS_COLORS[rawCode].text;
           data.cell.styles.fontStyle = 'bold';
-        } else if (dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day) {
+        } else if (
+          dayObj?.is_red_day !== undefined
+            ? Boolean(dayObj.is_red_day)
+            : Boolean((dayObj?.is_sunday && !dayObj?.is_workday_override) || dayObj?.is_holiday)
+        ) {
           data.cell.styles.fillColor = [255, 241, 242];
         }
       }
@@ -360,5 +370,150 @@ export function buildAttendancePdfBlobUrl(monthlyData) {
 
 export function downloadAttendancePdf(monthlyData) {
   const { doc, fileName } = createAttendancePdfDoc(monthlyData);
+  doc.save(fileName);
+}
+
+function createCombinedAttendancePdfDoc(summaryData) {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 12;
+  const monthLabel = formatMonthTitle(summaryData?.month);
+  const teams = summaryData?.teams || [];
+  const directSub = summaryData?.direct_subtotal || {};
+  const indirectSub = summaryData?.indirect_subtotal || {};
+  const grand = summaryData?.grand_total || {};
+
+  // Header Banner
+  doc.setFillColor(25, 35, 68);
+  doc.rect(marginX, 8, pageWidth - marginX * 2, 14, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('REKAP ABSENSI BULANAN GABUNGAN (SEMUA TIM)', pageWidth / 2, 14.5, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.text(
+    `PT UNGARAN SARI GARMENTS (BUSANA APPAREL GROUP) — CUTTING DRESS 2 • BULAN: ${monthLabel.toUpperCase()}`,
+    pageWidth / 2,
+    19.8,
+    { align: 'center' }
+  );
+
+  const head = [[
+    'NO',
+    'TIM / SECTION',
+    'GRUP',
+    'MP',
+    'HARI',
+    'H',
+    'S',
+    'CT',
+    'P',
+    'DR',
+    'H2',
+    'A',
+    'SL',
+    'TOTAL ABSEN',
+    '% HADIR',
+  ]];
+
+  const directTeams = teams.filter((t) => t.staff_group === 'direct');
+  const indirectTeams = teams.filter((t) => t.staff_group === 'indirect');
+
+  const body = [];
+  let no = 1;
+  directTeams.forEach((t) => {
+    body.push([
+      String(no++),
+      t.code === 'fuse' ? 'Fuse (Fuse + Loading)' : t.code === 'special_process' ? 'Spesial Proses (Repinning + C&R)' : t.name,
+      'Direct Staff',
+      String(t.total_mp),
+      String(t.recorded_days),
+      ...SUMMARY_CODES.map((c) => String(Number(t.totals?.[c] || 0))),
+      String(Number(t.total_absent || 0)),
+      `${Number(t.attendance_pct || 0).toFixed(1)}%`,
+    ]);
+  });
+
+  body.push([
+    { content: 'SUBTOTAL DIRECT STAFF', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold', fillColor: [241, 245, 249] } },
+    { content: String(directSub.total_mp || 0), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+    { content: '-', styles: { fillColor: [241, 245, 249] } },
+    ...SUMMARY_CODES.map((c) => ({ content: String(Number(directSub.totals?.[c] || 0)), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } })),
+    { content: String(Number(directSub.total_absent || 0)), styles: { fontStyle: 'bold', fillColor: [241, 245, 249], textColor: [190, 18, 60] } },
+    { content: `${Number(directSub.attendance_pct || 0).toFixed(1)}%`, styles: { fontStyle: 'bold', fillColor: [241, 245, 249], textColor: [21, 128, 61] } },
+  ]);
+
+  indirectTeams.forEach((t) => {
+    body.push([
+      String(no++),
+      t.name,
+      'Indirect Staff',
+      String(t.total_mp),
+      String(t.recorded_days),
+      ...SUMMARY_CODES.map((c) => String(Number(t.totals?.[c] || 0))),
+      String(Number(t.total_absent || 0)),
+      `${Number(t.attendance_pct || 0).toFixed(1)}%`,
+    ]);
+  });
+
+  body.push([
+    { content: 'GRAND TOTAL (SEMUA TIM)', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold', fillColor: [25, 35, 68], textColor: [255, 255, 255] } },
+    { content: String(grand.total_mp || 0), styles: { fontStyle: 'bold', fillColor: [25, 35, 68], textColor: [255, 255, 255] } },
+    { content: String(summaryData?.recorded_days || 0), styles: { fontStyle: 'bold', fillColor: [25, 35, 68], textColor: [255, 255, 255] } },
+    ...SUMMARY_CODES.map((c) => ({ content: String(Number(grand.totals?.[c] || 0)), styles: { fontStyle: 'bold', fillColor: [25, 35, 68], textColor: [255, 255, 255] } })),
+    { content: String(Number(grand.total_absent || 0)), styles: { fontStyle: 'bold', fillColor: [25, 35, 68], textColor: [254, 205, 211] } },
+    { content: `${Number(grand.attendance_pct || 0).toFixed(1)}%`, styles: { fontStyle: 'bold', fillColor: [25, 35, 68], textColor: [167, 243, 208] } },
+  ]);
+
+  autoTable(doc, {
+    startY: 27,
+    margin: { left: marginX, right: marginX },
+    head,
+    body,
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8,
+      cellPadding: 2.2,
+      halign: 'center',
+      valign: 'middle',
+      lineColor: [203, 213, 225],
+      lineWidth: 0.25,
+    },
+    headStyles: {
+      fillColor: [30, 58, 138],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+    },
+    columnStyles: {
+      1: { halign: 'left', fontStyle: 'bold' },
+      2: { halign: 'center' },
+    },
+  });
+
+  const bottomY = (doc.lastAutoTable?.finalY || 120) + 10;
+  doc.setFontSize(7.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text('Keterangan: H = Hadir • S = Sakit • CT = Cuti • P = Permition • DR = Surat Klinik/RS • H2 = Melahirkan • A = Alfa • SL = Sakit Lama', marginX, bottomY);
+
+  const fileName = `Rekap_Absensi_Gabungan_${summaryData?.month || 'bulanan'}.pdf`;
+  return { doc, fileName };
+}
+
+export function buildCombinedAttendancePdfBlobUrl(summaryData) {
+  const { doc, fileName } = createCombinedAttendancePdfDoc(summaryData);
+  const blob = doc.output('blob');
+  const blobUrl = URL.createObjectURL(blob);
+  return { blobUrl, fileName };
+}
+
+export function downloadCombinedAttendancePdf(summaryData) {
+  const { doc, fileName } = createCombinedAttendancePdfDoc(summaryData);
   doc.save(fileName);
 }

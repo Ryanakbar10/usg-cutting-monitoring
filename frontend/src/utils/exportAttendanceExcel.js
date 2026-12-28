@@ -113,19 +113,27 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dayObj = days[d - 1];
-    const isRedDay = Boolean(dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day);
+    const isWorkdayOverride = Boolean(dayObj?.is_workday_override);
+    const isRedDay =
+      dayObj?.is_red_day !== undefined
+        ? Boolean(dayObj.is_red_day)
+        : Boolean((dayObj?.is_sunday && !isWorkdayOverride) || dayObj?.is_holiday);
     const cell = ws.getCell(7, 3 + d);
     cell.value = d;
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: isRedDay ? 'FFFECDD3' : 'FF1E3A8A' },
+      fgColor: {
+        argb: isWorkdayOverride ? 'FFD1FAE5' : isRedDay ? 'FFFECDD3' : 'FF1E3A8A',
+      },
     };
     cell.font = {
       name: 'Calibri',
       size: 9,
       bold: true,
-      color: { argb: isRedDay ? 'FF9F1239' : 'FFFFFFFF' },
+      color: {
+        argb: isWorkdayOverride ? 'FF065F46' : isRedDay ? 'FF9F1239' : 'FFFFFFFF',
+      },
     };
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.border = thinBorder;
@@ -193,7 +201,11 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
       if (st) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${st.fill}` } };
         cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: `FF${st.font}` } };
-      } else if (dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day) {
+      } else if (
+        dayObj?.is_red_day !== undefined
+          ? Boolean(dayObj.is_red_day)
+          : Boolean((dayObj?.is_sunday && !dayObj?.is_workday_override) || dayObj?.is_holiday)
+      ) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
       } else {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
@@ -292,6 +304,150 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
   const a = document.createElement('a');
   a.href = url;
   a.download = `Daftar_Absensi_${secName.replace(/\s+/g, '_')}_${monthlyData.month}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function exportCombinedAttendanceExcel(summaryData) {
+  if (!summaryData) return;
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'PT Ungaran Sari Garments — Cutting Monitoring System';
+  wb.created = new Date();
+
+  const monthLabel = formatMonthTitle(summaryData.month);
+  const ws = wb.addWorksheet(`Rekap Gabungan ${summaryData.month}`.slice(0, 31), {
+    pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+
+  const thinBorder = {
+    top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  };
+
+  const headers = ['NO', 'TIM / SECTION', 'GRUP', 'TOTAL MP', 'HARI AKTIF', ...SUMMARY_CODES, 'TOTAL ABSEN', '% HADIR'];
+  const totalCols = headers.length;
+
+  ws.mergeCells(1, 1, 1, totalCols);
+  ws.getCell(1, 1).value = `REKAP ABSENSI BULANAN GABUNGAN — ${monthLabel.toUpperCase()}`;
+  ws.getCell(1, 1).font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF192344' } };
+  ws.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 28;
+
+  ws.mergeCells(2, 1, 2, totalCols);
+  ws.getCell(2, 1).value = 'PT UNGARAN SARI GARMENTS (BUSANA APPAREL GROUP) — CUTTING DRESS 2';
+  ws.getCell(2, 1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF334155' } };
+  ws.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+  ws.getCell(2, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(2).height = 19;
+
+  const headerRow = ws.getRow(4);
+  headerRow.height = 22;
+  headers.forEach((h, i) => {
+    const c = headerRow.getCell(i + 1);
+    c.value = h;
+    c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    c.border = thinBorder;
+  });
+
+  const teams = summaryData.teams || [];
+  const directTeams = teams.filter((t) => t.staff_group === 'direct');
+  const indirectTeams = teams.filter((t) => t.staff_group === 'indirect');
+  const directSub = summaryData.direct_subtotal || {};
+  const grand = summaryData.grand_total || {};
+
+  let rIdx = 5;
+  let no = 1;
+  const pushTeamRow = (t) => {
+    const row = ws.getRow(rIdx);
+    row.height = 20;
+    const vals = [
+      no++,
+      t.code === 'fuse' ? 'Fuse (Fuse + Loading)' : t.code === 'special_process' ? 'Spesial Proses (Repinning + C&R)' : t.name,
+      t.staff_group === 'indirect' ? 'Indirect Staff' : 'Direct Staff',
+      t.total_mp,
+      t.recorded_days,
+      ...SUMMARY_CODES.map((c) => Number(t.totals?.[c] || 0)),
+      Number(t.total_absent || 0),
+      `${Number(t.attendance_pct || 0).toFixed(1)}%`,
+    ];
+    vals.forEach((v, i) => {
+      const c = row.getCell(i + 1);
+      c.value = v;
+      c.font = { name: 'Calibri', size: 10, bold: i === 1 || i === totalCols - 1 };
+      c.alignment = { horizontal: i === 1 ? 'left' : 'center', vertical: 'middle' };
+      c.border = thinBorder;
+    });
+    rIdx++;
+  };
+
+  directTeams.forEach(pushTeamRow);
+
+  // Subtotal Direct
+  const subRow = ws.getRow(rIdx);
+  subRow.height = 21;
+  ws.mergeCells(rIdx, 1, rIdx, 3);
+  subRow.getCell(1).value = 'SUBTOTAL DIRECT STAFF';
+  subRow.getCell(4).value = directSub.total_mp || 0;
+  subRow.getCell(5).value = '-';
+  SUMMARY_CODES.forEach((c, idx) => {
+    subRow.getCell(6 + idx).value = Number(directSub.totals?.[c] || 0);
+  });
+  subRow.getCell(6 + SUMMARY_CODES.length).value = Number(directSub.total_absent || 0);
+  subRow.getCell(7 + SUMMARY_CODES.length).value = `${Number(directSub.attendance_pct || 0).toFixed(1)}%`;
+  for (let col = 1; col <= totalCols; col++) {
+    const c = subRow.getCell(col);
+    c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    c.alignment = { horizontal: col === 1 ? 'right' : 'center', vertical: 'middle' };
+    c.border = thinBorder;
+  }
+  rIdx++;
+
+  indirectTeams.forEach(pushTeamRow);
+
+  // Grand Total
+  const gRow = ws.getRow(rIdx);
+  gRow.height = 22;
+  ws.mergeCells(rIdx, 1, rIdx, 3);
+  gRow.getCell(1).value = 'GRAND TOTAL (SEMUA TIM)';
+  gRow.getCell(4).value = grand.total_mp || 0;
+  gRow.getCell(5).value = summaryData.recorded_days || 0;
+  SUMMARY_CODES.forEach((c, idx) => {
+    gRow.getCell(6 + idx).value = Number(grand.totals?.[c] || 0);
+  });
+  gRow.getCell(6 + SUMMARY_CODES.length).value = Number(grand.total_absent || 0);
+  gRow.getCell(7 + SUMMARY_CODES.length).value = `${Number(grand.attendance_pct || 0).toFixed(1)}%`;
+  for (let col = 1; col <= totalCols; col++) {
+    const c = gRow.getCell(col);
+    c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF192344' } };
+    c.alignment = { horizontal: col === 1 ? 'right' : 'center', vertical: 'middle' };
+    c.border = thinBorder;
+  }
+
+  ws.getColumn(1).width = 6;
+  ws.getColumn(2).width = 30;
+  ws.getColumn(3).width = 14;
+  ws.getColumn(4).width = 10;
+  ws.getColumn(5).width = 11;
+  for (let col = 6; col <= totalCols - 2; col++) ws.getColumn(col).width = 7;
+  ws.getColumn(totalCols - 1).width = 13;
+  ws.getColumn(totalCols).width = 11;
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Rekap_Absensi_Gabungan_${summaryData.month}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
 }

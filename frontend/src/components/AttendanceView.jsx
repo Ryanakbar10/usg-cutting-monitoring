@@ -1042,8 +1042,30 @@ export default function AttendanceView({
             </div>
           </div>
 
+          {/* Sunday Workday / Overtime Banner (Admin scheduled Sunday as active workday) */}
+          {dailyData?.workday_override && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-2.5 text-xs text-emerald-800">
+              <span className="flex flex-wrap items-center gap-2 font-semibold">
+                <CalendarDays className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  {L('Jadwal Masuk / Lembur:', 'Scheduled Overtime / Workday:')}{' '}
+                  {dailyData.workday_override.name}
+                </span>
+                <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {L('Hari Kerja Aktif', 'Active Workday')}
+                </span>
+              </span>
+              <span className="text-[11px] text-emerald-700">
+                {L(
+                  'Silakan isi absensi operator yang hadir hari ini.',
+                  'Record attendance for operators working today.'
+                )}
+              </span>
+            </div>
+          )}
+
           {/* Holiday / Sunday Info Banner (non-blocking — overtime can still be recorded) */}
-          {(dailyData?.holiday || dailyData?.is_sunday) && (
+          {!dailyData?.workday_override && (dailyData?.holiday || dailyData?.is_sunday) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-2.5 text-xs text-rose-800">
               <span className="flex flex-wrap items-center gap-2 font-semibold">
                 <CalendarDays className="h-4 w-4 shrink-0 text-rose-600" />

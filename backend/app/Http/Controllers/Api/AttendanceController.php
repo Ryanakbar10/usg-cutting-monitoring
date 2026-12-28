@@ -269,14 +269,20 @@ class AttendanceController extends Controller
 
         $totalOps = $operators->count();
         $parsedDate = Carbon::parse($date);
-        $holiday = Schema::hasTable('holidays')
+        $isSunday = $parsedDate->dayOfWeek === Carbon::SUNDAY;
+        $calEntry = Schema::hasTable('holidays')
             ? Holiday::where('holiday_date', $parsedDate->toDateString())->first(['id', 'holiday_date', 'name', 'type'])
             : null;
+        $isWorkdayOverride = $calEntry && $calEntry->type === 'workday';
+        $holiday = ($calEntry && ! $isWorkdayOverride) ? $calEntry : null;
+        $workdayOverride = $isWorkdayOverride ? $calEntry : null;
 
         return response()->json([
             'date' => $date,
-            'is_sunday' => $parsedDate->dayOfWeek === Carbon::SUNDAY,
+            'is_sunday' => $isSunday,
+            'is_red_day' => ($isSunday && ! $isWorkdayOverride) || $holiday !== null,
             'holiday' => $holiday,
+            'workday_override' => $workdayOverride,
             'section' => [
                 'id' => $section->id,
                 'code' => $section->code,
@@ -425,29 +431,35 @@ class AttendanceController extends Controller
             }
         }
 
-        $monthHolidays = Schema::hasTable('holidays')
+        $monthCalEntries = Schema::hasTable('holidays')
             ? Holiday::whereBetween('holiday_date', [$start->toDateString(), $end->toDateString()])
                 ->orderBy('holiday_date')
                 ->get(['id', 'holiday_date', 'name', 'type'])
             : collect();
-        $holidayByDate = $monthHolidays->keyBy(fn ($h) => Carbon::parse($h->holiday_date)->toDateString());
+        $calByDate = $monthCalEntries->keyBy(fn ($h) => Carbon::parse($h->holiday_date)->toDateString());
+        $monthHolidays = $monthCalEntries->filter(fn ($h) => $h->type !== 'workday')->values();
+        $monthWorkdayOverrides = $monthCalEntries->filter(fn ($h) => $h->type === 'workday')->values();
 
         $dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
         $days = [];
         $cursor = $start->copy();
         while ($cursor->lte($end)) {
             $dStr = $cursor->toDateString();
-            $hol = $holidayByDate->get($dStr);
+            $cal = $calByDate->get($dStr);
             $isSunday = $cursor->dayOfWeek === Carbon::SUNDAY;
+            $isWorkdayOverride = $cal !== null && $cal->type === 'workday';
+            $isHoliday = $cal !== null && $cal->type !== 'workday';
             $days[] = [
                 'day' => $cursor->day,
                 'date' => $dStr,
                 'day_name' => $dayNames[$cursor->dayOfWeek],
                 'is_sunday' => $isSunday,
-                'is_holiday' => $hol !== null,
-                'holiday_name' => $hol?->name,
-                'holiday_type' => $hol?->type,
-                'is_red_day' => $isSunday || $hol !== null,
+                'is_holiday' => $isHoliday,
+                'holiday_name' => $isHoliday ? $cal->name : null,
+                'holiday_type' => $isHoliday ? $cal->type : null,
+                'is_workday_override' => $isWorkdayOverride,
+                'workday_note' => $isWorkdayOverride ? $cal->name : null,
+                'is_red_day' => ($isSunday && ! $isWorkdayOverride) || $isHoliday,
             ];
             $cursor->addDay();
         }
@@ -488,11 +500,154 @@ class AttendanceController extends Controller
                 'color' => $section->color,
             ],
             'leader_name' => $leader?->name ?: "Leader {$section->name}",
-            'holidays' => $monthHolidays->values(),
+            'holidays' => $monthHolidays,
+            'workday_overrides' => $monthWorkdayOverrides,
             'days' => $days,
             'rows' => $rows,
             'daily_totals' => $dailyTotals,
             'overall_totals' => $overallTotals,
+        ]);
+    }
+
+    /**
+     * Combined Monthly Recap Summary across ALL Attendance teams (Direct Staff + Indirect Staff).
+     */
+    public function monthlySummary(Request $request): JsonResponse
+    {
+        $monthParam = $request->query('month', Carbon::today()->format('Y-m'));
+        try {
+            $start = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+        } catch (\Throwable) {
+            $start = Carbon::today()->startOfMonth();
+        }
+        $end = $start->copy()->endOfMonth();
+
+        $codeOrder = array_flip(Section::ATTENDANCE_CODES);
+        $sections = Section::whereIn('code', Section::ATTENDANCE_CODES)
+            ->get()
+            ->sortBy(fn (Section $s) => $codeOrder[$s->code] ?? 99)
+            ->values();
+        $sectionIds = $sections->pluck('id')->all();
+
+        $mpBySection = Operator::whereIn('section_id', $sectionIds)
+            ->where('is_active', true)
+            ->selectRaw('section_id, COUNT(*) as cnt')
+            ->groupBy('section_id')
+            ->pluck('cnt', 'section_id');
+
+        $leadersBySection = User::where('role', 'attendance_leader')
+            ->whereIn('section_id', $sectionIds)
+            ->get(['section_id', 'name'])
+            ->keyBy('section_id');
+
+        $records = OperatorAttendance::whereIn('section_id', $sectionIds)
+            ->whereBetween('attendance_date', [$start->toDateString(), $end->toDateString()])
+            ->get(['section_id', 'attendance_date', 'status']);
+
+        $bySecTotals = [];
+        $bySecDays = [];
+        $allRecordedDates = [];
+        foreach ($records as $rec) {
+            $sid = (int) $rec->section_id;
+            $dStr = Carbon::parse($rec->attendance_date)->toDateString();
+            $st = $rec->status;
+            if (! isset($bySecTotals[$sid])) {
+                $bySecTotals[$sid] = array_fill_keys(OperatorAttendance::STATUS_CODES, 0);
+            }
+            if (isset($bySecTotals[$sid][$st])) {
+                $bySecTotals[$sid][$st]++;
+            }
+            $bySecDays[$sid][$dStr] = true;
+            $allRecordedDates[$dStr] = true;
+        }
+
+        $calEntries = Schema::hasTable('holidays')
+            ? Holiday::whereBetween('holiday_date', [$start->toDateString(), $end->toDateString()])
+                ->orderBy('holiday_date')
+                ->get(['id', 'holiday_date', 'name', 'type'])
+            : collect();
+
+        $emptyTotals = fn () => [
+            'total_mp' => 0,
+            'totals' => array_fill_keys(OperatorAttendance::STATUS_CODES, 0),
+            'total_absent' => 0,
+            'total_recorded' => 0,
+            'attendance_pct' => 0.0,
+        ];
+
+        $directSub = $emptyTotals();
+        $indirectSub = $emptyTotals();
+        $grand = $emptyTotals();
+
+        $teams = $sections->map(function (Section $sec) use (
+            $mpBySection,
+            $leadersBySection,
+            $bySecTotals,
+            $bySecDays,
+            &$directSub,
+            &$indirectSub,
+            &$grand
+        ) {
+            $mp = (int) ($mpBySection[$sec->id] ?? 0);
+            $t = $bySecTotals[$sec->id] ?? array_fill_keys(OperatorAttendance::STATUS_CODES, 0);
+            $daysRecorded = isset($bySecDays[$sec->id]) ? count($bySecDays[$sec->id]) : 0;
+            $totalRecorded = array_sum($t);
+            $totalAbsent = max(0, $totalRecorded - $t['H']);
+            $pct = $totalRecorded > 0 ? round(($t['H'] / $totalRecorded) * 100, 1) : 0.0;
+            $group = in_array($sec->code, Section::INDIRECT_CODES, true) ? 'indirect' : 'direct';
+
+            $targetSub = &$directSub;
+            if ($group === 'indirect') {
+                $targetSub = &$indirectSub;
+            }
+            $targetSub['total_mp'] += $mp;
+            $targetSub['total_absent'] += $totalAbsent;
+            $targetSub['total_recorded'] += $totalRecorded;
+            $grand['total_mp'] += $mp;
+            $grand['total_absent'] += $totalAbsent;
+            $grand['total_recorded'] += $totalRecorded;
+
+            foreach (OperatorAttendance::STATUS_CODES as $code) {
+                $targetSub['totals'][$code] += $t[$code];
+                $grand['totals'][$code] += $t[$code];
+            }
+
+            return [
+                'section_id' => $sec->id,
+                'code' => $sec->code,
+                'name' => $sec->name,
+                'color' => $sec->color,
+                'staff_group' => $group,
+                'leader_name' => $leadersBySection->get($sec->id)?->name ?: "Leader {$sec->name}",
+                'total_mp' => $mp,
+                'recorded_days' => $daysRecorded,
+                'totals' => $t,
+                'total_absent' => $totalAbsent,
+                'total_recorded' => $totalRecorded,
+                'attendance_pct' => $pct,
+            ];
+        })->values();
+
+        $directSub['attendance_pct'] = $directSub['total_recorded'] > 0
+            ? round(($directSub['totals']['H'] / $directSub['total_recorded']) * 100, 1)
+            : 0.0;
+        $indirectSub['attendance_pct'] = $indirectSub['total_recorded'] > 0
+            ? round(($indirectSub['totals']['H'] / $indirectSub['total_recorded']) * 100, 1)
+            : 0.0;
+        $grand['attendance_pct'] = $grand['total_recorded'] > 0
+            ? round(($grand['totals']['H'] / $grand['total_recorded']) * 100, 1)
+            : 0.0;
+
+        return response()->json([
+            'month' => $start->format('Y-m'),
+            'days_in_month' => $start->daysInMonth,
+            'recorded_days' => count($allRecordedDates),
+            'holidays' => $calEntries->filter(fn ($h) => $h->type !== 'workday')->values(),
+            'workday_overrides' => $calEntries->filter(fn ($h) => $h->type === 'workday')->values(),
+            'teams' => $teams,
+            'direct_subtotal' => $directSub,
+            'indirect_subtotal' => $indirectSub,
+            'grand_total' => $grand,
         ]);
     }
 

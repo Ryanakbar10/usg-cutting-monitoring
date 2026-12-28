@@ -84,6 +84,7 @@ Route::get('/cut-plans/dates', [CutPlanController::class, 'dates']);
 Route::get('/attendance/operators', [AttendanceController::class, 'operators']);
 Route::get('/attendance/daily', [AttendanceController::class, 'daily']);
 Route::get('/attendance/monthly', [AttendanceController::class, 'monthly']);
+Route::get('/attendance/monthly-summary', [AttendanceController::class, 'monthlySummary']);
 Route::get('/attendance/analytics', [AttendanceController::class, 'analytics']);
 Route::get('/holidays', [HolidayController::class, 'index']);
 

@@ -6,18 +6,25 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  Layers,
   Printer,
   ShieldCheck,
+  Users,
   X,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatMonthLang, useLanguage } from '../context/LanguageContext';
-import { exportMonthlyAttendanceExcel } from '../utils/exportAttendanceExcel';
+import {
+  exportCombinedAttendanceExcel,
+  exportMonthlyAttendanceExcel,
+} from '../utils/exportAttendanceExcel';
 import { formatDateID, getTodayISO } from '../utils/formatters';
 import {
   buildAttendancePdfBlobUrl,
+  buildCombinedAttendancePdfBlobUrl,
   downloadAttendancePdf,
+  downloadCombinedAttendancePdf,
 } from '../utils/generateAttendancePDF';
 
 const ATTENDANCE_SECTION_CODES = [
@@ -107,13 +114,23 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
     [visibleSections]
   );
 
+  const [recapMode, setRecapMode] = useState('section'); // 'section' | 'combined'
   const [selectedSectionId, setSelectedSectionId] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(getTodayISO().slice(0, 7));
   const [monthlyData, setMonthlyData] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const [combinedData, setCombinedData] = useState(null);
+  const [loadingCombined, setLoadingCombined] = useState(false);
+
   // PDF Preview Modal State
   const [pdfPreview, setPdfPreview] = useState(null); // { blobUrl, fileName }
+
+  useEffect(() => {
+    if (isAttendanceLeader) {
+      setRecapMode('section');
+    }
+  }, [isAttendanceLeader]);
 
   useEffect(() => {
     if (isAttendanceLeader && user?.section_id) {
@@ -145,9 +162,27 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
     }
   }, [activeSection, selectedMonth]);
 
+  const fetchCombined = useCallback(async () => {
+    setLoadingCombined(true);
+    try {
+      const res = await api.get('/attendance/monthly-summary', {
+        params: { month: selectedMonth },
+      });
+      setCombinedData(res.data);
+    } catch {
+      setCombinedData(null);
+    } finally {
+      setLoadingCombined(false);
+    }
+  }, [selectedMonth]);
+
   useEffect(() => {
-    fetchMonthly();
-  }, [fetchMonthly]);
+    if (recapMode === 'combined' && !isAttendanceLeader) {
+      fetchCombined();
+    } else {
+      fetchMonthly();
+    }
+  }, [recapMode, isAttendanceLeader, fetchMonthly, fetchCombined]);
 
   // Clean up PDF blob URL on unmount or modal close
   useEffect(() => {
@@ -159,6 +194,12 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
   }, [pdfPreview]);
 
   const handleOpenPdfPreview = () => {
+    if (recapMode === 'combined') {
+      if (!combinedData?.teams?.length) return;
+      if (pdfPreview?.blobUrl) URL.revokeObjectURL(pdfPreview.blobUrl);
+      setPdfPreview(buildCombinedAttendancePdfBlobUrl(combinedData));
+      return;
+    }
     if (!monthlyData) return;
     if (pdfPreview?.blobUrl) {
       URL.revokeObjectURL(pdfPreview.blobUrl);
@@ -182,17 +223,57 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
     }
   };
 
-  const totalOps = monthlyData?.rows?.length || 0;
-  const totalH = Number(monthlyData?.overall_totals?.H || 0);
-  const totalAbs = STATUS_OPTIONS.filter((s) => s.code !== 'H').reduce(
-    (sum, s) => sum + Number(monthlyData?.overall_totals?.[s.code] || 0),
-    0
-  );
+  const isCombined = recapMode === 'combined' && !isAttendanceLeader;
+  const totalOps = isCombined
+    ? Number(combinedData?.grand_total?.total_mp || 0)
+    : monthlyData?.rows?.length || 0;
+  const totalH = isCombined
+    ? Number(combinedData?.grand_total?.totals?.H || 0)
+    : Number(monthlyData?.overall_totals?.H || 0);
+  const totalAbs = isCombined
+    ? Number(combinedData?.grand_total?.total_absent || 0)
+    : STATUS_OPTIONS.filter((s) => s.code !== 'H').reduce(
+        (sum, s) => sum + Number(monthlyData?.overall_totals?.[s.code] || 0),
+        0
+      );
+  const canExport = isCombined
+    ? Boolean(combinedData?.teams?.length)
+    : Boolean(monthlyData?.rows?.length);
 
   return (
     <div className="space-y-4">
-      {/* Section Selector (Locked to Leader's own section when logged in as Leader Absensi) */}
-      {isAttendanceLeader && activeSection ? (
+      {/* Mode Switcher: Per Tim (Tgl 1-31) vs Ringkasan Semua Tim (hidden for section-locked Leaders) */}
+      {!isAttendanceLeader && (
+        <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setRecapMode('section')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              recapMode === 'section'
+                ? 'bg-[#2F5BE0] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            {L('Rekap Per Tim (Tgl 1–31)', 'By Team (Day 1–31)')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRecapMode('combined')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              recapMode === 'combined'
+                ? 'bg-[#2F5BE0] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            {L('Ringkasan Semua Tim (Gabungan)', 'All Teams Summary (Combined)')}
+          </button>
+        </div>
+      )}
+
+      {/* Section Selector (only in 'section' mode; locked to Leader's own section when logged in as Leader Absensi) */}
+      {!isCombined && (isAttendanceLeader && activeSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
             <span
@@ -295,7 +376,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
             </div>
           )}
         </div>
-      )}
+      ))}
 
       {/* Month Picker + PDF Preview / PDF Download / Excel Export Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
@@ -338,11 +419,11 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={!monthlyData?.rows?.length}
+            disabled={!canExport}
             title={
-              !monthlyData?.rows?.length
-                ? 'Tambahkan minimal 1 operator terlebih dahulu untuk preview PDF'
-                : 'Lihat tampilan PDF sebelum mengunduh'
+              !canExport
+                ? L('Belum ada data untuk preview PDF', 'No data available for PDF preview')
+                : L('Lihat tampilan PDF sebelum mengunduh', 'Preview PDF before downloading')
             }
             onClick={handleOpenPdfPreview}
             className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
@@ -353,13 +434,12 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
 
           <button
             type="button"
-            disabled={!monthlyData?.rows?.length}
-            title={
-              !monthlyData?.rows?.length
-                ? 'Tambahkan minimal 1 operator terlebih dahulu untuk download PDF'
-                : 'Unduh file PDF resmi Daftar Absensi Operator'
+            disabled={!canExport}
+            onClick={() =>
+              isCombined
+                ? downloadCombinedAttendancePdf(combinedData)
+                : downloadAttendancePdf(monthlyData)
             }
-            onClick={() => downloadAttendancePdf(monthlyData)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileText className="h-3.5 w-3.5" />
@@ -368,13 +448,12 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
 
           <button
             type="button"
-            disabled={!monthlyData?.rows?.length}
-            title={
-              !monthlyData?.rows?.length
-                ? 'Tambahkan minimal 1 operator terlebih dahulu untuk export Excel'
-                : 'Unduh file Excel (.xlsx)'
+            disabled={!canExport}
+            onClick={() =>
+              isCombined
+                ? exportCombinedAttendanceExcel(combinedData)
+                : exportMonthlyAttendanceExcel(monthlyData)
             }
-            onClick={() => exportMonthlyAttendanceExcel(monthlyData)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -383,7 +462,242 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
         </div>
       </div>
 
-      {/* Monthly Matrix Table (DAFTAR ABSENSI OPERATOR 1..31) */}
+      {/* COMBINED ALL-TEAMS MONTHLY RECAP TABLE */}
+      {isCombined ? (
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                {L('REKAP ABSENSI BULANAN GABUNGAN — SEMUA TIM', 'COMBINED MONTHLY ATTENDANCE RECAP — ALL TEAMS')}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                <strong>{formatMonthLang(selectedMonth, lang)}</strong> •{' '}
+                {L('Klik baris tim untuk melihat rincian tanggal 1–31', 'Click any team row to open Day 1–31 details')}
+              </p>
+            </div>
+            {combinedData?.grand_total && (
+              <span className="rounded-xl bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-700">
+                {L('Kehadiran Total:', 'Overall Attendance:')}{' '}
+                {Number(combinedData.grand_total.attendance_pct || 0).toFixed(1)}%
+              </span>
+            )}
+          </div>
+
+          {loadingCombined ? (
+            <p className="px-5 py-10 text-center text-xs text-slate-400">
+              {L('Memuat ringkasan semua tim...', 'Loading combined summary...')}
+            </p>
+          ) : !combinedData?.teams?.length ? (
+            <p className="px-5 py-10 text-center text-xs text-slate-400">
+              {L('Belum ada data tim absensi.', 'No attendance team data available.')}
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600">
+                  <tr>
+                    <th className="w-10 px-3 py-2.5 text-center">No</th>
+                    <th className="px-4 py-2.5">{L('Tim / Section', 'Team / Section')}</th>
+                    <th className="px-3 py-2.5 text-center">{L('Grup', 'Group')}</th>
+                    <th className="px-3 py-2.5 text-center">MP</th>
+                    <th className="px-3 py-2.5 text-center">{L('Hari', 'Days')}</th>
+                    {STATUS_OPTIONS.map((s) => (
+                      <th key={s.code} title={s.desc} className="px-2 py-2.5 text-center">
+                        {s.code}
+                      </th>
+                    ))}
+                    <th className="px-3 py-2.5 text-center">{L('Absen', 'Absent')}</th>
+                    <th className="px-3 py-2.5 text-right">{L('% Hadir', '% Present')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {combinedData.teams
+                    .filter((t) => t.staff_group === 'direct')
+                    .map((t, idx) => (
+                      <tr
+                        key={t.section_id}
+                        onClick={() => {
+                          setSelectedSectionId(t.section_id);
+                          setRecapMode('section');
+                        }}
+                        className="cursor-pointer hover:bg-blue-50/40"
+                      >
+                        <td className="px-3 py-2.5 text-center font-semibold text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="px-4 py-2.5 font-bold text-slate-800">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: t.color }}
+                            />
+                            <span>{t.name}</span>
+                            {t.code === 'fuse' && (
+                              <span className="rounded bg-orange-50 px-1 py-0.5 text-[9px] font-bold text-orange-700">
+                                + Loading
+                              </span>
+                            )}
+                            {t.code === 'special_process' && (
+                              <span className="rounded bg-teal-50 px-1 py-0.5 text-[9px] font-bold text-teal-700">
+                                Repinning + C&amp;R
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                            Direct
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-bold text-slate-800">{t.total_mp}</td>
+                        <td className="px-3 py-2.5 text-center text-slate-500">{t.recorded_days}</td>
+                        {STATUS_OPTIONS.map((s) => {
+                          const v = Number(t.totals?.[s.code] || 0);
+                          return (
+                            <td
+                              key={s.code}
+                              className={`px-2 py-2.5 text-center font-semibold ${
+                                v > 0
+                                  ? s.code === 'H'
+                                    ? 'text-emerald-700'
+                                    : 'text-slate-800'
+                                  : 'text-slate-300'
+                              }`}
+                            >
+                              {v}
+                            </td>
+                          );
+                        })}
+                        <td
+                          className={`px-3 py-2.5 text-center font-bold ${
+                            t.total_absent > 0 ? 'text-rose-600' : 'text-slate-300'
+                          }`}
+                        >
+                          {t.total_absent}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-extrabold text-emerald-700">
+                          {t.total_recorded > 0 ? `${Number(t.attendance_pct || 0).toFixed(1)}%` : '-'}
+                        </td>
+                      </tr>
+                    ))}
+
+                  {/* Direct Staff Subtotal */}
+                  {combinedData.direct_subtotal && (
+                    <tr className="bg-slate-50/90 font-bold">
+                      <td colSpan={3} className="px-4 py-2.5 text-right text-[11px] text-slate-700 uppercase">
+                        Subtotal Direct Staff
+                      </td>
+                      <td className="px-3 py-2.5 text-center text-slate-900">
+                        {combinedData.direct_subtotal.total_mp}
+                      </td>
+                      <td className="px-3 py-2.5 text-center text-slate-400">-</td>
+                      {STATUS_OPTIONS.map((s) => (
+                        <td key={s.code} className="px-2 py-2.5 text-center text-slate-800">
+                          {Number(combinedData.direct_subtotal.totals?.[s.code] || 0)}
+                        </td>
+                      ))}
+                      <td className="px-3 py-2.5 text-center text-rose-600">
+                        {combinedData.direct_subtotal.total_absent}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-emerald-700">
+                        {combinedData.direct_subtotal.total_recorded > 0
+                          ? `${Number(combinedData.direct_subtotal.attendance_pct || 0).toFixed(1)}%`
+                          : '-'}
+                      </td>
+                    </tr>
+                  )}
+
+                  {/* Indirect Staff Rows */}
+                  {combinedData.teams
+                    .filter((t) => t.staff_group === 'indirect')
+                    .map((t, idx) => (
+                      <tr
+                        key={t.section_id}
+                        onClick={() => {
+                          setSelectedSectionId(t.section_id);
+                          setRecapMode('section');
+                        }}
+                        className="cursor-pointer hover:bg-blue-50/40"
+                      >
+                        <td className="px-3 py-2.5 text-center font-semibold text-slate-400">
+                          {combinedData.teams.filter((x) => x.staff_group === 'direct').length + idx + 1}
+                        </td>
+                        <td className="px-4 py-2.5 font-bold text-slate-800">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: t.color }}
+                            />
+                            <span>{t.name}</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                            Indirect
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-bold text-slate-800">{t.total_mp}</td>
+                        <td className="px-3 py-2.5 text-center text-slate-500">{t.recorded_days}</td>
+                        {STATUS_OPTIONS.map((s) => {
+                          const v = Number(t.totals?.[s.code] || 0);
+                          return (
+                            <td
+                              key={s.code}
+                              className={`px-2 py-2.5 text-center font-semibold ${
+                                v > 0
+                                  ? s.code === 'H'
+                                    ? 'text-emerald-700'
+                                    : 'text-slate-800'
+                                  : 'text-slate-300'
+                              }`}
+                            >
+                              {v}
+                            </td>
+                          );
+                        })}
+                        <td
+                          className={`px-3 py-2.5 text-center font-bold ${
+                            t.total_absent > 0 ? 'text-rose-600' : 'text-slate-300'
+                          }`}
+                        >
+                          {t.total_absent}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-extrabold text-emerald-700">
+                          {t.total_recorded > 0 ? `${Number(t.attendance_pct || 0).toFixed(1)}%` : '-'}
+                        </td>
+                      </tr>
+                    ))}
+
+                  {/* Grand Total */}
+                  {combinedData.grand_total && (
+                    <tr className="border-t-2 border-slate-200 bg-[#192344] font-extrabold text-white">
+                      <td colSpan={3} className="px-4 py-3 text-right text-[11px] tracking-wide uppercase">
+                        Grand Total ({L('Semua Tim', 'All Teams')})
+                      </td>
+                      <td className="px-3 py-3 text-center">{combinedData.grand_total.total_mp}</td>
+                      <td className="px-3 py-3 text-center">{combinedData.recorded_days || 0}</td>
+                      {STATUS_OPTIONS.map((s) => (
+                        <td key={s.code} className="px-2 py-3 text-center">
+                          {Number(combinedData.grand_total.totals?.[s.code] || 0)}
+                        </td>
+                      ))}
+                      <td className="px-3 py-3 text-center text-rose-200">
+                        {combinedData.grand_total.total_absent}
+                      </td>
+                      <td className="px-3 py-3 text-right text-emerald-300">
+                        {combinedData.grand_total.total_recorded > 0
+                          ? `${Number(combinedData.grand_total.attendance_pct || 0).toFixed(1)}%`
+                          : '-'}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : (
+      /* Monthly Matrix Table (DAFTAR ABSENSI OPERATOR 1..31) */
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
           <div>
@@ -424,23 +738,33 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                     NIK
                   </th>
                   {(monthlyData.days || []).map((d) => {
-                    const isRed = Boolean(d.is_red_day || d.is_sunday || d.is_holiday);
+                    const isWorkdayOverride = Boolean(d.is_workday_override);
+                    const isRed =
+                      d.is_red_day !== undefined
+                        ? Boolean(d.is_red_day)
+                        : Boolean((d.is_sunday && !isWorkdayOverride) || d.is_holiday);
                     return (
                       <th
                         key={d.day}
                         onClick={() => onOpenDateInAttendance?.(d.date, activeSection?.id)}
                         title={
-                          d.holiday_name
-                            ? `${formatDateID(d.date)} — ${d.holiday_name}`
-                            : `${L('Buka absensi harian tgl', 'Open daily attendance')} ${formatDateID(d.date)}`
+                          d.workday_note
+                            ? `${formatDateID(d.date)} — ${L('Masuk/Lembur:', 'Overtime:')} ${d.workday_note}`
+                            : d.holiday_name
+                              ? `${formatDateID(d.date)} — ${d.holiday_name}`
+                              : `${L('Buka absensi harian tgl', 'Open daily attendance')} ${formatDateID(d.date)}`
                         }
                         className={`min-w-[30px] cursor-pointer border-r border-b border-slate-200 px-1 py-2 text-center transition hover:bg-blue-100 ${
-                          isRed ? 'bg-rose-50 text-rose-600' : ''
+                          isWorkdayOverride
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : isRed
+                              ? 'bg-rose-50 text-rose-600'
+                              : ''
                         }`}
                       >
                         <div>{d.day}</div>
                         <div className="text-[9px] font-medium opacity-75">
-                          {d.is_holiday ? 'LBR' : d.day_name}
+                          {isWorkdayOverride ? 'MSK' : d.is_holiday ? 'LBR' : d.day_name}
                         </div>
                       </th>
                     );
@@ -471,12 +795,15 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                     {(monthlyData.days || []).map((d) => {
                       const code = op.records?.[String(d.day)] || '';
                       const st = STATUS_MAP[code];
-                      const isRed = Boolean(d.is_red_day || d.is_sunday || d.is_holiday);
+                      const isRed =
+                        d.is_red_day !== undefined
+                          ? Boolean(d.is_red_day)
+                          : Boolean((d.is_sunday && !d.is_workday_override) || d.is_holiday);
                       return (
                         <td
                           key={d.day}
                           onClick={() => onOpenDateInAttendance?.(d.date, activeSection?.id)}
-                          title={d.holiday_name || undefined}
+                          title={d.workday_note || d.holiday_name || undefined}
                           className={`cursor-pointer border-r border-slate-100 px-1 py-1.5 text-center font-bold ${
                             isRed && !st ? 'bg-rose-50/50' : ''
                           }`}
@@ -566,6 +893,24 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
               })}
             </div>
           )}
+          {(monthlyData?.workday_overrides?.length || 0) > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-bold text-emerald-700">
+                {L('Masuk / Lembur (Minggu):', 'Scheduled Overtime (Sun):')}
+              </span>
+              {monthlyData.workday_overrides.map((w) => {
+                const dayNum = Number(String(w.holiday_date || '').slice(8, 10));
+                return (
+                  <span
+                    key={w.id}
+                    className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                  >
+                    Tgl {dayNum}: {w.name}
+                  </span>
+                );
+              })}
+            </div>
+          )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
             {STATUS_OPTIONS.map((opt) => (
               <span key={opt.code} className="inline-flex items-center gap-1">
@@ -578,6 +923,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           </div>
         </div>
       </div>
+      )}
 
       {/* ==================== PDF PREVIEW MODAL ==================== */}
       {pdfPreview && (

@@ -45,21 +45,26 @@ class HolidayController extends Controller
         $validated = $request->validate([
             'holiday_date' => ['required', 'date'],
             'name' => ['required', 'string', 'max:120'],
-            'type' => ['nullable', 'in:national,company'],
+            'type' => ['nullable', 'in:national,company,workday'],
         ]);
 
         $date = Carbon::parse($validated['holiday_date'])->toDateString();
+        $type = $validated['type'] ?? 'national';
         $holiday = Holiday::updateOrCreate(
             ['holiday_date' => $date],
             [
                 'name' => trim($validated['name']),
-                'type' => $validated['type'] ?? 'national',
+                'type' => $type,
                 'created_by' => $request->user()->id,
             ]
         );
 
+        $msg = $type === 'workday'
+            ? "Tanggal {$date} diatur sebagai Jadwal Masuk / Lembur ({$holiday->name})."
+            : "Hari libur tanggal {$date} ({$holiday->name}) berhasil disimpan.";
+
         return response()->json([
-            'message' => "Hari libur tanggal {$date} ({$holiday->name}) berhasil disimpan.",
+            'message' => $msg,
             'data' => $holiday,
         ]);
     }
@@ -68,16 +73,21 @@ class HolidayController extends Controller
     {
         if (! $request->user()->isAdmin()) {
             return response()->json([
-                'message' => 'Hanya Admin Sistem yang dapat menghapus hari libur.',
+                'message' => 'Hanya Admin Sistem yang dapat menghapus pengaturan kalender.',
             ], 403);
         }
 
         $dateStr = Carbon::parse($holiday->holiday_date)->toDateString();
         $name = $holiday->name;
+        $wasWorkday = $holiday->type === 'workday';
         $holiday->delete();
 
+        $msg = $wasWorkday
+            ? "Jadwal lembur/masuk tanggal {$dateStr} ({$name}) dihapus dan dikembalikan ke status libur normal."
+            : "Hari libur tanggal {$dateStr} ({$name}) dihapus dan kembali menjadi hari kerja.";
+
         return response()->json([
-            'message' => "Hari libur tanggal {$dateStr} ({$name}) dihapus dan kembali menjadi hari kerja.",
+            'message' => $msg,
         ]);
     }
 }

@@ -10,6 +10,8 @@ import {
   Clock,
   Database,
   Download,
+  Eye,
+  EyeOff,
   Globe,
   IdCard,
   KeyRound,
@@ -70,6 +72,10 @@ export default function SettingsView({
   const [activityData, setActivityData] = useState({ stats: null, events: [] });
   const [activityFilter, setActivityFilter] = useState('all');
   const [activityDate, setActivityDate] = useState('');
+  const [pinModalUser, setPinModalUser] = useState(null);
+  const [nextPinValue, setNextPinValue] = useState('');
+  const [showNextPin, setShowNextPin] = useState(false);
+  const [savingPin, setSavingPin] = useState(false);
   const [activityPage, setActivityPage] = useState(1);
   const [loadingActivity, setLoadingActivity] = useState(false);
   const [downloadingBackup, setDownloadingBackup] = useState(false);
@@ -719,6 +725,114 @@ export default function SettingsView({
       {/* TAB 5 (Admin): KALENDER HARI LIBUR */}
       {subTab === 'holidays' && <HolidayCalendarPanel />}
 
+      {/* Custom Change Password Modal (replaces native browser prompt) */}
+      {pinModalUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          onClick={() => !savingPin && setPinModalUser(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
+          >
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#192344] via-[#1E3A8A] to-[#2F5BE0]" />
+            <div className="p-6">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#2F5BE0]">
+                    <KeyRound className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      {L('Ganti Password / PIN', 'Change Password / PIN')}
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-500">{pinModalUser.name}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingPin}
+                  onClick={() => setPinModalUser(null)}
+                  className="rounded-xl p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const trimmed = nextPinValue.trim();
+                  if (trimmed.length < 4) return;
+                  setSavingPin(true);
+                  setError('');
+                  setMessage('');
+                  try {
+                    const res = await api.put(`/users/${pinModalUser.id}/password`, {
+                      password: trimmed,
+                    });
+                    setMessage(res.data.message || L('Sandi berhasil diperbarui.', 'Password updated.'));
+                    setPinModalUser(null);
+                    setNextPinValue('');
+                  } catch (err) {
+                    setError(
+                      err.response?.data?.message || L('Gagal mengganti sandi.', 'Failed to update password.')
+                    );
+                  } finally {
+                    setSavingPin(false);
+                  }
+                }}
+                className="mt-4 space-y-4"
+              >
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                    {L('Password / PIN Baru (min. 4 karakter, unik)', 'New Password / PIN (min. 4 chars, unique)')}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showNextPin ? 'text' : 'password'}
+                      required
+                      minLength={4}
+                      autoFocus
+                      value={nextPinValue}
+                      onChange={(e) => setNextPinValue(e.target.value)}
+                      placeholder={L('Masukkan password baru...', 'Enter new password...')}
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-10 pl-3 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => setShowNextPin((v) => !v)}
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      {showNextPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingPin}
+                    onClick={() => setPinModalUser(null)}
+                    className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                  >
+                    {L('Batal', 'Cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingPin || nextPinValue.trim().length < 4}
+                    className="flex-1 rounded-xl bg-[#2F5BE0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {savingPin ? L('Menyimpan...', 'Saving...') : L('Simpan Sandi', 'Save Password')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TAB 1: AKUN, ROLE & SANDI */}
       {subTab === 'users' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -843,24 +957,13 @@ export default function SettingsView({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            title="Ganti Password"
-                            onClick={async () => {
-                              const nextPin = window.prompt(
-                                `Masukkan password / PIN baru untuk ${u.name} (min. 4 karakter, unik):`
-                              );
-                              if (!nextPin || !nextPin.trim()) return;
+                            title={L('Ganti Password', 'Change Password')}
+                            onClick={() => {
+                              setPinModalUser(u);
+                              setNextPinValue('');
+                              setShowNextPin(false);
                               setError('');
                               setMessage('');
-                              try {
-                                const res = await api.put(`/users/${u.id}/password`, {
-                                  password: nextPin.trim(),
-                                });
-                                setMessage(res.data.message || 'Sandi berhasil diperbarui.');
-                              } catch (err) {
-                                setError(
-                                  err.response?.data?.message || 'Gagal mengganti sandi.'
-                                );
-                              }
                             }}
                             className="rounded-lg p-1 text-blue-600 hover:bg-blue-50"
                           >
