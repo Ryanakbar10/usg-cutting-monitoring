@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatDateID, formatNumberID, getTodayISO } from '../utils/formatters';
 import { generateRunInCuttingPDF } from '../utils/generateRunInCuttingPDF';
@@ -62,6 +63,7 @@ export default function ReportsView({
 }) {
   const { canManageSection } = useAuth();
   const { L } = useLanguage();
+  const { confirm } = useConfirm();
   const unitName = 'Cutting Dress 2';
   const [viewMode, setViewMode] = useState('summary'); // 'summary' | 'logs'
   const [activePreset, setActivePreset] = useState('today');
@@ -248,13 +250,17 @@ export default function ReportsView({
   };
 
   const handleDeleteLog = async (log) => {
-    if (
-      !window.confirm(
-        `Hapus baris data ${log.section?.name} (${log.lot_number || log.po_number})?`
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: L('Hapus Data Produksi', 'Delete Production Record'),
+      message: L(
+        `Hapus baris data ${log.section?.name} (${log.lot_number || log.po_number})?`,
+        `Delete ${log.section?.name} record (${log.lot_number || log.po_number})?`
+      ),
+      confirmText: L('Ya, Hapus', 'Yes, Delete'),
+      cancelText: L('Batal', 'Cancel'),
+      tone: 'danger',
+    });
+    if (!ok) return;
     await api.delete(`/production-logs/${log.id}`);
     fetchLogs();
     fetchRunInCuttingReport();

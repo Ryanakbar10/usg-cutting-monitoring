@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import {
   extractCutPlanRowsFromSheet,
   formatDateID,
@@ -80,6 +81,7 @@ export default function PlanCutView({
   onDataMutated,
 }) {
   const { user, canManagePlanning } = useAuth();
+  const { confirm } = useConfirm();
   const [subTab, setSubTab] = useState('plancut'); // 'plancut' | 'wip_targets'
   const [planViewDate, setPlanViewDate] = useState(selectedDate);
   const [planDatesHistory, setPlanDatesHistory] = useState([]);
@@ -512,7 +514,14 @@ export default function PlanCutView({
   };
 
   const handleDelete = async (plan) => {
-    if (!window.confirm(`Hapus Plan Cut ${plan.style}?`)) return;
+    const ok = await confirm({
+      title: 'Hapus Plan Cut',
+      message: `Hapus Plan Cut ${plan.style}?`,
+      confirmText: 'Ya, Hapus',
+      cancelText: 'Batal',
+      tone: 'danger',
+    });
+    if (!ok) return;
     await api.delete(`/cut-plans/${plan.id}`);
     fetchPlans();
     fetchPlanDates();

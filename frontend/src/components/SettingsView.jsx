@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatNumberID } from '../utils/formatters';
 import HolidayCalendarPanel from './HolidayCalendarPanel';
@@ -60,6 +61,7 @@ export default function SettingsView({
 }) {
   const { user, isAdmin, isManager } = useAuth();
   const { lang, setLang, L } = useLanguage();
+  const { confirm } = useConfirm();
   const [subTab, setSubTab] = useState('users'); // 'users' | 'sections_shifts' | 'activity' | 'display'
   const [nonAdminTab, setNonAdminTab] = useState('profile'); // 'profile' | 'display' | 'activity'
   const [users, setUsers] = useState([]);
@@ -869,7 +871,17 @@ export default function SettingsView({
                               type="button"
                               title="Hapus Akun"
                               onClick={async () => {
-                                if (!window.confirm(`Hapus akun ${u.name}?`)) return;
+                                const ok = await confirm({
+                                  title: L('Hapus Akun', 'Delete Account'),
+                                  message: L(
+                                    `Hapus akun ${u.name}? Akun ini tidak akan bisa login lagi.`,
+                                    `Delete account ${u.name}? This account will no longer be able to sign in.`
+                                  ),
+                                  confirmText: L('Ya, Hapus', 'Yes, Delete'),
+                                  cancelText: L('Batal', 'Cancel'),
+                                  tone: 'danger',
+                                });
+                                if (!ok) return;
                                 await api.delete(`/users/${u.id}`);
                                 loadUsers();
                               }}

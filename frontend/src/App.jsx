@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Maximize2, Menu, Minimize2, Moon, Sun, User as UserIcon } from 'lucide-react';
 import api from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ConfirmProvider, useConfirm } from './context/ConfirmContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import AttendanceRecapView from './components/AttendanceRecapView';
 import AttendanceView from './components/AttendanceView';
@@ -18,6 +19,7 @@ import { getTodayISO } from './utils/formatters';
 function AppShell() {
   const { user } = useAuth();
   const { L } = useLanguage();
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loginOpen, setLoginOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -154,26 +156,26 @@ function AppShell() {
     user?.role === 'leader' || user?.role === 'ppic' || user?.role === 'manager';
 
   const handleSelectTab = useCallback(
-    (nextTab) => {
-      if (
-        activeTab === 'attendance' &&
-        attendanceDirty &&
-        nextTab !== 'attendance' &&
-        !window.confirm(
-          L(
-            'Perubahan absensi belum disimpan. Pindah halaman tanpa menyimpan?',
-            'Unsaved attendance changes will be lost. Leave this page without saving?'
-          )
-        )
-      ) {
-        return;
+    async (nextTab) => {
+      if (activeTab === 'attendance' && attendanceDirty && nextTab !== 'attendance') {
+        const ok = await confirm({
+          title: L('Perubahan Belum Disimpan', 'Unsaved Changes'),
+          message: L(
+            'Perubahan absensi belum disimpan. Pindah halaman sekarang akan membatalkan perubahan tersebut.',
+            'Your attendance changes have not been saved yet. Leaving now will discard them.'
+          ),
+          confirmText: L('Keluar Tanpa Simpan', 'Leave Without Saving'),
+          cancelText: L('Tetap di Sini', 'Stay Here'),
+          tone: 'warning',
+        });
+        if (!ok) return;
       }
       if (nextTab !== 'attendance') {
         setAttendanceDirty(false);
       }
       setActiveTab(nextTab);
     },
-    [activeTab, attendanceDirty, L]
+    [activeTab, attendanceDirty, confirm, L]
   );
 
   const handleGoToUploadFromDetail = (secId, plan = null) => {
@@ -634,9 +636,11 @@ function AppShell() {
 export default function App() {
   return (
     <LanguageProvider>
-      <AuthProvider>
-        <AppShell />
-      </AuthProvider>
+      <ConfirmProvider>
+        <AuthProvider>
+          <AppShell />
+        </AuthProvider>
+      </ConfirmProvider>
     </LanguageProvider>
   );
 }

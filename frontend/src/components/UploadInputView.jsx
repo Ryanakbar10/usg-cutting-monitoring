@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import {
   downloadSectionTemplate,
   formatNumberID,
@@ -38,6 +39,7 @@ export default function UploadInputView({
   onDataMutated,
 }) {
   const { user, isAdmin, canManageSection } = useAuth();
+  const { confirm } = useConfirm();
   const [mode, setMode] = useState('manual'); // 'upload' | 'manual'
   const [sectionId, setSectionId] = useState('');
   const [prodDate, setProdDate] = useState(selectedDate);
@@ -478,9 +480,14 @@ export default function UploadInputView({
   };
 
   const handleDeleteBatch = async (batchId) => {
-    if (!window.confirm('Yakin ingin menghapus batch upload ini beserta seluruh baris datanya?')) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'Hapus Batch Upload',
+      message: 'Yakin ingin menghapus batch upload ini beserta seluruh baris datanya?',
+      confirmText: 'Ya, Hapus',
+      cancelText: 'Batal',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       const res = await api.delete(`/upload-batches/${batchId}`);
       setStatusMsg(res.data.message);
@@ -496,9 +503,14 @@ export default function UploadInputView({
   };
 
   const handleDeleteRow = async (log) => {
-    if (!window.confirm(`Hapus baris data ${log.po_number || ''} (${log.lot_number || '-'})?`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'Hapus Baris Data',
+      message: `Hapus baris data ${log.po_number || ''} (${log.lot_number || '-'})?`,
+      confirmText: 'Ya, Hapus',
+      cancelText: 'Batal',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       const res = await api.delete(`/production-logs/${log.id}`);
       setStatusMsg(res.data.message);

@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import api from '../api/client';
+import { useConfirm } from '../context/ConfirmContext';
 import { formatDateLang, formatMonthLang, useLanguage } from '../context/LanguageContext';
 import { getTodayISO } from '../utils/formatters';
 
@@ -20,6 +21,7 @@ function shiftMonthISO(monthISO, delta) {
 
 export default function HolidayCalendarPanel() {
   const { lang, L } = useLanguage();
+  const { confirm } = useConfirm();
   const todayISO = getTodayISO();
 
   const [viewMonth, setViewMonth] = useState(todayISO.slice(0, 7)); // YYYY-MM
@@ -128,16 +130,17 @@ export default function HolidayCalendarPanel() {
 
   const handleDeleteHoliday = async (hol) => {
     if (!hol?.id) return;
-    if (
-      !window.confirm(
-        L(
-          `Hapus libur "${hol.name}" (${hol.holiday_date}) dan kembalikan menjadi hari kerja?`,
-          `Remove holiday "${hol.name}" (${hol.holiday_date}) and restore as a normal workday?`
-        )
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: L('Hapus Hari Libur', 'Remove Holiday'),
+      message: L(
+        `Hapus libur "${hol.name}" (${hol.holiday_date}) dan kembalikan menjadi hari kerja?`,
+        `Remove holiday "${hol.name}" (${hol.holiday_date}) and restore as a normal workday?`
+      ),
+      confirmText: L('Ya, Hapus', 'Yes, Remove'),
+      cancelText: L('Batal', 'Cancel'),
+      tone: 'danger',
+    });
+    if (!ok) return;
     setSaving(true);
     setMsg('');
     setErr('');

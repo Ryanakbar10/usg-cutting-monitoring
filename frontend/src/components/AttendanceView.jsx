@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { formatDateLang, formatMonthLang, useLanguage } from '../context/LanguageContext';
 import { exportMonthlyAttendanceExcel } from '../utils/exportAttendanceExcel';
 import { formatDateID, getTodayISO } from '../utils/formatters';
@@ -155,6 +156,7 @@ export default function AttendanceView({
 }) {
   const { user, isAdmin, isManager, isAttendanceLeader, canManageAttendance } = useAuth();
   const { lang, L } = useLanguage();
+  const { confirm } = useConfirm();
 
   const allAttendanceSections = useMemo(() => {
     const filtered = sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code));
@@ -242,14 +244,18 @@ export default function AttendanceView({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [dirty]);
 
-  const confirmDiscardIfDirty = () => {
+  const confirmDiscardIfDirty = async () => {
     if (!dirty) return true;
-    return window.confirm(
-      L(
-        'Perubahan absensi belum disimpan. Lanjut tanpa menyimpan?',
-        'Unsaved attendance changes will be lost. Continue without saving?'
-      )
-    );
+    return confirm({
+      title: L('Perubahan Belum Disimpan', 'Unsaved Changes'),
+      message: L(
+        'Perubahan absensi belum disimpan. Jika lanjut, perubahan yang belum disimpan akan hilang.',
+        'Your attendance changes have not been saved yet. Continuing will discard unsaved entries.'
+      ),
+      confirmText: L('Lanjut Tanpa Simpan', 'Continue Without Saving'),
+      cancelText: L('Tetap di Sini', 'Stay Here'),
+      tone: 'warning',
+    });
   };
 
   // Before login (or PPIC / Petugas Input), show Grafik Absensi only;
@@ -633,7 +639,17 @@ export default function AttendanceView({
   };
 
   const handleDeleteOp = async (op) => {
-    if (!window.confirm(`Hapus operator "${op.name}" beserta riwayat absensinya?`)) return;
+    const ok = await confirm({
+      title: L('Hapus Operator', 'Delete Operator'),
+      message: L(
+        `Hapus operator "${op.name}" beserta seluruh riwayat absensinya?`,
+        `Delete operator "${op.name}" along with all attendance records?`
+      ),
+      confirmText: L('Ya, Hapus', 'Yes, Delete'),
+      cancelText: L('Batal', 'Cancel'),
+      tone: 'danger',
+    });
+    if (!ok) return;
     setBusyOp(true);
     setMsg('');
     setErr('');
@@ -674,13 +690,17 @@ export default function AttendanceView({
 
   const handleBulkDeleteOps = async () => {
     if (!selectedOpIds.length) return;
-    if (
-      !window.confirm(
-        `Hapus ${selectedOpIds.length} operator terpilih beserta seluruh riwayat absensinya?`
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: L('Hapus Operator Terpilih', 'Delete Selected Operators'),
+      message: L(
+        `Hapus ${selectedOpIds.length} operator terpilih beserta seluruh riwayat absensinya?`,
+        `Delete ${selectedOpIds.length} selected operators along with all attendance records?`
+      ),
+      confirmText: L(`Hapus (${selectedOpIds.length})`, `Delete (${selectedOpIds.length})`),
+      cancelText: L('Batal', 'Cancel'),
+      tone: 'danger',
+    });
+    if (!ok) return;
     setBusyOp(true);
     setMsg('');
     setErr('');
@@ -717,8 +737,8 @@ export default function AttendanceView({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => {
-                    if (subTab !== tab.id && !confirmDiscardIfDirty()) return;
+                  onClick={async () => {
+                    if (subTab !== tab.id && !(await confirmDiscardIfDirty())) return;
                     if (subTab !== tab.id) setDirty(false);
                     setSubTab(tab.id);
                     setMsg('');
@@ -796,8 +816,11 @@ export default function AttendanceView({
                   key={sec.id}
                   type="button"
                   title={sec.subtitle || sec.name}
-                  onClick={() => {
-                    if (Number(activeSection?.id) !== Number(sec.id) && !confirmDiscardIfDirty()) {
+                  onClick={async () => {
+                    if (
+                      Number(activeSection?.id) !== Number(sec.id) &&
+                      !(await confirmDiscardIfDirty())
+                    ) {
                       return;
                     }
                     setSelectedSectionId(sec.id);
@@ -854,10 +877,10 @@ export default function AttendanceView({
                       key={sec.id}
                       type="button"
                       title={sec.subtitle || sec.name}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
                           Number(activeSection?.id) !== Number(sec.id) &&
-                          !confirmDiscardIfDirty()
+                          !(await confirmDiscardIfDirty())
                         ) {
                           return;
                         }
@@ -922,8 +945,8 @@ export default function AttendanceView({
               <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!confirmDiscardIfDirty()) return;
+                  onClick={async () => {
+                    if (!(await confirmDiscardIfDirty())) return;
                     setSelectedDate((d) => shiftDateISO(d, -1));
                   }}
                   title="Hari sebelumnya"
@@ -934,17 +957,18 @@ export default function AttendanceView({
                 <input
                   type="date"
                   value={selectedDate}
-                  onChange={(e) => {
-                    if (!e.target.value || e.target.value === selectedDate) return;
-                    if (!confirmDiscardIfDirty()) return;
-                    setSelectedDate(e.target.value);
+                  onChange={async (e) => {
+                    const nextDate = e.target.value;
+                    if (!nextDate || nextDate === selectedDate) return;
+                    if (!(await confirmDiscardIfDirty())) return;
+                    setSelectedDate(nextDate);
                   }}
                   className="bg-transparent px-2 text-xs font-bold text-slate-800 outline-none"
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!confirmDiscardIfDirty()) return;
+                  onClick={async () => {
+                    if (!(await confirmDiscardIfDirty())) return;
                     setSelectedDate((d) => shiftDateISO(d, 1));
                   }}
                   title="Hari berikutnya"
@@ -956,10 +980,10 @@ export default function AttendanceView({
 
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const today = getTodayISO();
                   if (selectedDate === today) return;
-                  if (!confirmDiscardIfDirty()) return;
+                  if (!(await confirmDiscardIfDirty())) return;
                   setSelectedDate(today);
                 }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -999,18 +1023,19 @@ export default function AttendanceView({
                     type="button"
                     disabled={savingDaily}
                     onClick={handleSaveDaily}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
+                    className={`relative inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
                       dirty
                         ? 'bg-amber-600 ring-2 ring-amber-300 hover:bg-amber-700'
                         : 'bg-[#2F5BE0] hover:bg-blue-700'
                     }`}
                   >
+                    {dirty && !savingDaily && (
+                      <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                    )}
                     <Save className="h-3.5 w-3.5" />
                     {savingDaily
                       ? L('Menyimpan...', 'Saving...')
-                      : dirty
-                        ? L('Simpan Absensi *', 'Save Attendance *')
-                        : L('Simpan Absensi', 'Save Attendance')}
+                      : L('Simpan Absensi', 'Save Attendance')}
                   </button>
                 </>
               )}
@@ -1047,30 +1072,6 @@ export default function AttendanceView({
                   'Leave empty if off, or fill normally for overtime.'
                 )}
               </span>
-            </div>
-          )}
-
-          {/* Unsaved Changes Reminder Banner */}
-          {dirty && canEditActive && (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 shadow-xs">
-              <span className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
-                <span>
-                  {L(
-                    'Perubahan absensi belum disimpan. Klik Simpan Absensi agar data tidak hilang.',
-                    'Unsaved attendance changes. Click Save Attendance so your entries are not lost.'
-                  )}
-                </span>
-              </span>
-              <button
-                type="button"
-                disabled={savingDaily}
-                onClick={handleSaveDaily}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-60"
-              >
-                <Save className="h-3.5 w-3.5" />
-                {savingDaily ? L('Menyimpan...', 'Saving...') : L('Simpan Sekarang', 'Save Now')}
-              </button>
             </div>
           )}
 
