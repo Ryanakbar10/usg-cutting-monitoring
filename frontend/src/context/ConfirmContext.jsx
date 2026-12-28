@@ -52,26 +52,26 @@ export function ConfirmProvider({ children }) {
 
   const tone = dialog?.tone || 'warning';
   const isDanger = tone === 'danger';
-  const isInfo = tone === 'info';
+  const isWarning = tone === 'warning';
 
-  const ToneIcon = isDanger ? Trash2 : isInfo ? Info : AlertTriangle;
+  const ToneIcon = isDanger ? Trash2 : isWarning ? AlertTriangle : Info;
   const iconBoxCls = isDanger
     ? 'bg-rose-50 text-rose-600 ring-8 ring-rose-50/70'
-    : isInfo
-      ? 'bg-blue-50 text-blue-600 ring-8 ring-blue-50/70'
-      : 'bg-amber-50 text-amber-600 ring-8 ring-amber-50/70';
+    : 'bg-blue-50 text-[#2F5BE0] ring-8 ring-blue-50/70';
+
+  const cancelBtnCls = isWarning
+    ? 'flex-1 rounded-xl bg-[#2F5BE0] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700'
+    : 'flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100';
 
   const confirmBtnCls = isDanger
     ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20 hover:bg-rose-700'
-    : isInfo
-      ? 'bg-[#2F5BE0] text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700'
-      : 'bg-amber-600 text-white shadow-sm shadow-amber-600/20 hover:bg-amber-700';
+    : isWarning
+      ? 'border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+      : 'bg-[#2F5BE0] text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700';
 
   const topAccentCls = isDanger
     ? 'from-rose-500 to-rose-600'
-    : isInfo
-      ? 'from-[#3B6CF5] to-[#2F5BE0]'
-      : 'from-amber-400 to-amber-500';
+    : 'from-[#192344] via-[#1E3A8A] to-[#2F5BE0]';
 
   return (
     <ConfirmContext.Provider value={{ confirm }}>
@@ -88,7 +88,7 @@ export function ConfirmProvider({ children }) {
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
           >
-            {/* Subtle top color bar */}
+            {/* Brand top accent bar */}
             <div className={`h-1.5 w-full bg-gradient-to-r ${topAccentCls}`} />
 
             <button
@@ -123,14 +123,15 @@ export function ConfirmProvider({ children }) {
               <div className="mt-6 flex items-center gap-2.5">
                 <button
                   type="button"
+                  autoFocus={isWarning}
                   onClick={() => closeWith(false)}
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+                  className={cancelBtnCls}
                 >
                   {dialog.cancelText || L('Batal', 'Cancel')}
                 </button>
                 <button
                   type="button"
-                  autoFocus
+                  autoFocus={!isWarning}
                   onClick={() => closeWith(true)}
                   className={`flex-1 rounded-xl px-4 py-2.5 text-xs font-bold transition ${confirmBtnCls}`}
                 >

@@ -1023,14 +1023,14 @@ export default function AttendanceView({
                     type="button"
                     disabled={savingDaily}
                     onClick={handleSaveDaily}
-                    className={`relative inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
-                      dirty
-                        ? 'bg-amber-600 ring-2 ring-amber-300 hover:bg-amber-700'
-                        : 'bg-[#2F5BE0] hover:bg-blue-700'
-                    }`}
+                    title={dirty ? L('Ada perubahan belum disimpan', 'Unsaved changes') : undefined}
+                    className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
                   >
                     {dirty && !savingDaily && (
-                      <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                      <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                        <span className="relative inline-flex h-3 w-3 rounded-full bg-rose-500 ring-2 ring-white" />
+                      </span>
                     )}
                     <Save className="h-3.5 w-3.5" />
                     {savingDaily
