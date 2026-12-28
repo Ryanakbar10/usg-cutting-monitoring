@@ -92,6 +92,7 @@ function AppShell() {
   const [selectedDate, setSelectedDate] = useState(getTodayISO());
   const [attendanceJumpDate, setAttendanceJumpDate] = useState(null);
   const [attendanceJumpSectionId, setAttendanceJumpSectionId] = useState(null);
+  const [attendanceDirty, setAttendanceDirty] = useState(false);
   const [managerUploadTab, setManagerUploadTab] = useState('cutting'); // 'cutting' | 'plancut'
   const [range, setRange] = useState('today');
   const [focusedSectionId, setFocusedSectionId] = useState(null);
@@ -147,6 +148,29 @@ function AppShell() {
     setDetailSectionCard(card);
   };
 
+  const canAccessUploadTab =
+    user?.role === 'leader' || user?.role === 'ppic' || user?.role === 'manager';
+
+  const handleSelectTab = useCallback(
+    (nextTab) => {
+      if (
+        activeTab === 'attendance' &&
+        attendanceDirty &&
+        nextTab !== 'attendance' &&
+        !window.confirm(
+          'Perubahan absensi belum disimpan. Pindah halaman tanpa menyimpan?'
+        )
+      ) {
+        return;
+      }
+      if (nextTab !== 'attendance') {
+        setAttendanceDirty(false);
+      }
+      setActiveTab(nextTab);
+    },
+    [activeTab, attendanceDirty]
+  );
+
   const handleGoToUploadFromDetail = (secId, plan = null) => {
     setDetailSectionCard(null);
     setFocusedSectionId(secId);
@@ -157,13 +181,14 @@ function AppShell() {
       setLoginOpen(true);
       return;
     }
-    setActiveTab('upload');
+    if (!canAccessUploadTab) return;
+    handleSelectTab('upload');
   };
 
   const handleGoToReportsFromDetail = (secId) => {
     setDetailSectionCard(null);
     setReportSectionFilter(String(secId));
-    setActiveTab('reports');
+    handleSelectTab('reports');
   };
 
   const handleUsePlanInSection = (plan) => {
@@ -172,15 +197,20 @@ function AppShell() {
       setLoginOpen(true);
       return;
     }
-    setActiveTab('upload');
+    if (!canAccessUploadTab) return;
+    handleSelectTab('upload');
   };
 
-  // If user logs out while viewing Pengaturan or Input & Upload, return cleanly to Dashboard (read-only)
+  // Redirect cleanly if user logs out or does not have permission for Upload / Settings
   useEffect(() => {
     if (!user && (activeTab === 'settings' || activeTab === 'upload')) {
       setActiveTab('dashboard');
+      return;
     }
-  }, [user, activeTab]);
+    if (activeTab === 'upload' && !canAccessUploadTab) {
+      setActiveTab(user?.role === 'attendance_leader' ? 'attendance' : 'dashboard');
+    }
+  }, [user, activeTab, canAccessUploadTab]);
 
   const pageMeta = {
     dashboard: {
@@ -257,7 +287,15 @@ function AppShell() {
         {user && (
           <button
             type="button"
-            onClick={() => setActiveTab(user.role === 'admin' ? 'settings' : 'upload')}
+            onClick={() =>
+              handleSelectTab(
+                user.role === 'admin' || user.role === 'manager'
+                  ? 'settings'
+                  : user.role === 'attendance_leader'
+                    ? 'attendance'
+                    : 'upload'
+              )
+            }
             className="flex max-w-[132px] shrink-0 items-center gap-1.5 rounded-full bg-white/12 py-1 pr-2.5 pl-1 text-[11px] font-semibold text-white hover:bg-white/20 sm:max-w-[180px] sm:py-1.5 sm:pr-3 sm:pl-1.5 sm:text-xs"
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500 text-white">
@@ -272,7 +310,7 @@ function AppShell() {
       {!isTvActive && (
         <Sidebar
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectTab}
           onOpenLogin={() => setLoginOpen(true)}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
@@ -386,7 +424,7 @@ function AppShell() {
               <button
                 type="button"
                 onClick={() =>
-                  setActiveTab(
+                  handleSelectTab(
                     user.role === 'admin' || user.role === 'manager'
                       ? 'settings'
                       : user.role === 'attendance_leader'
@@ -509,7 +547,8 @@ function AppShell() {
             initialDate={attendanceJumpDate}
             initialSectionId={attendanceJumpSectionId}
             onOpenLogin={() => setLoginOpen(true)}
-            onOpenRecap={() => setActiveTab('attendance_recap')}
+            onOpenRecap={() => handleSelectTab('attendance_recap')}
+            onDirtyChange={setAttendanceDirty}
           />
         )}
 

@@ -259,6 +259,7 @@ export default function SettingsView({
     if (type === 'upload') return { label: 'Upload File', cls: 'bg-emerald-50 text-emerald-700' };
     if (type === 'plancut') return { label: 'Plan Cut', cls: 'bg-indigo-50 text-indigo-700' };
     if (type === 'wip') return { label: 'Target WIP', cls: 'bg-amber-50 text-amber-800' };
+    if (type === 'attendance') return { label: 'Absensi', cls: 'bg-teal-50 text-teal-700' };
     return { label: type, cls: 'bg-slate-100 text-slate-600' };
   };
 
@@ -492,13 +493,13 @@ export default function SettingsView({
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                   <Activity className="h-4 w-4 text-blue-600" />
-                  Log Aktivitas Produksi (Mode Lihat)
+                  Log Aktivitas (Mode Lihat)
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Riwayat input section, upload file, Plan Cut, dan Target WIP.
+                  Riwayat produksi, upload, Plan Cut, WIP &amp; Absensi.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   type="date"
                   value={activityDate}
@@ -520,6 +521,30 @@ export default function SettingsView({
                     Semua Tanggal
                   </button>
                 )}
+                {[
+                  { id: 'all', label: 'Semua' },
+                  { id: 'production', label: 'Produksi' },
+                  { id: 'upload', label: 'Upload' },
+                  { id: 'plancut', label: 'Plan Cut' },
+                  { id: 'wip', label: 'WIP' },
+                  { id: 'attendance', label: 'Absensi' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setActivityFilter(f.id);
+                      setActivityPage(1);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      activityFilter === f.id
+                        ? 'bg-[#2F5BE0] text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -868,10 +893,10 @@ export default function SettingsView({
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                   <Database className="h-4 w-4 text-emerald-600" />
-                  Statistik &amp; Backup Data Produksi
+                  Statistik &amp; Backup Data
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Unduh arsip lengkap data produksi, Plan Cut, dan Target WIP dalam format JSON (tanpa hash password).
+                  Arsip lengkap JSON: Produksi, Plan Cut, Target WIP, Absensi &amp; Operator.
                 </p>
               </div>
               <button
@@ -886,12 +911,14 @@ export default function SettingsView({
             </div>
 
             {activityData.stats && (
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
                 {[
-                  { label: 'Catatan Produksi', value: activityData.stats.total_logs },
-                  { label: 'Batch Upload', value: activityData.stats.total_batches },
-                  { label: 'Baris Plan Cut', value: activityData.stats.total_plans },
+                  { label: 'Produksi', value: activityData.stats.total_logs },
+                  { label: 'Upload', value: activityData.stats.total_batches },
+                  { label: 'Plan Cut', value: activityData.stats.total_plans },
                   { label: 'Target WIP', value: activityData.stats.total_targets },
+                  { label: 'Operator', value: activityData.stats.total_operators },
+                  { label: 'Cat. Absensi', value: activityData.stats.total_attendances },
                   { label: 'Total Akun', value: activityData.stats.total_users },
                 ].map((st) => (
                   <div
@@ -914,7 +941,7 @@ export default function SettingsView({
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Log Aktivitas Terbaru</h3>
                 <p className="text-xs text-slate-500">
-                  Riwayat input/edit data section, upload file, Plan Cut, dan Target WIP.
+                  Riwayat produksi, upload, Plan Cut, Target WIP &amp; Absensi.
                 </p>
               </div>
 
@@ -952,6 +979,7 @@ export default function SettingsView({
                   { id: 'upload', label: 'Upload File' },
                   { id: 'plancut', label: 'Plan Cut' },
                   { id: 'wip', label: 'Target WIP' },
+                  { id: 'attendance', label: 'Absensi' },
                 ].map((f) => (
                   <button
                     key={f.id}

@@ -182,6 +182,36 @@ class AttendanceController extends Controller
         ]);
     }
 
+    public function bulkDestroyOperators(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'operator_ids' => ['required', 'array', 'min:1'],
+            'operator_ids.*' => ['required', 'integer'],
+        ]);
+
+        $operators = Operator::whereIn('id', $validated['operator_ids'])->get();
+        if ($operators->isEmpty()) {
+            return response()->json(['message' => 'Tidak ada operator yang dipilih untuk dihapus.'], 422);
+        }
+
+        $user = $request->user();
+        foreach ($operators as $op) {
+            if (! $user->canManageAttendance((int) $op->section_id)) {
+                return response()->json([
+                    'message' => 'Anda tidak memiliki akses menghapus salah satu operator yang dipilih.',
+                ], 403);
+            }
+        }
+
+        $ids = $operators->pluck('id')->all();
+        $deletedCount = Operator::whereIn('id', $ids)->delete();
+
+        return response()->json([
+            'message' => "Berhasil menghapus {$deletedCount} operator terpilih.",
+            'deleted_count' => $deletedCount,
+        ]);
+    }
+
     public function daily(Request $request): JsonResponse
     {
         $date = $request->query('date', Carbon::today()->toDateString());

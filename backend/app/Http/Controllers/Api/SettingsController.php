@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\CutPlan;
 use App\Models\DailyTarget;
+use App\Models\Operator;
+use App\Models\OperatorAttendance;
 use App\Models\ProductionLog;
 use App\Models\Section;
 use App\Models\Shift;
@@ -266,6 +268,38 @@ class SettingsController extends Controller
             ];
         }
 
+        // 5) Grouped Operator Attendance updates (grouped by recorder + section + attendance_date + minute)
+        $recentAttendances = OperatorAttendance::with(['section:id,name', 'recorder:id,name'])
+            ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('updated_at', [$rangeStart, $rangeEnd]))
+            ->orderByDesc('updated_at')
+            ->limit(600)
+            ->get()
+            ->groupBy(fn ($a) => ($a->recorded_by ?: 0).'|'.$a->section_id.'|'.Carbon::parse($a->attendance_date)->toDateString().'|'.($a->updated_at?->format('Y-m-d H:i') ?? ''));
+
+        foreach ($recentAttendances->take(40) as $key => $group) {
+            $first = $group->first();
+            $secName = $first->section?->name ?: 'Section';
+            $attDate = Carbon::parse($first->attendance_date)->toDateString();
+            $presentCount = $group->where('status', 'H')->count();
+            $absentCount = $group->count() - $presentCount;
+            $events[] = [
+                'id' => "att-{$key}",
+                'type' => 'attendance',
+                'action' => 'Simpan / Update Absensi',
+                'actor' => $first->recorder?->name ?: "Leader {$secName}",
+                'section' => $secName,
+                'detail' => sprintf(
+                    '%d operator dicatat untuk tgl %s (Hadir: %d • Tidak Hadir: %d)',
+                    $group->count(),
+                    $attDate,
+                    $presentCount,
+                    $absentCount
+                ),
+                'timestamp' => $first->updated_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
+                'sort_ts' => $first->updated_at?->timestamp ?? 0,
+            ];
+        }
+
         usort($events, fn ($a, $b) => $b['sort_ts'] <=> $a['sort_ts']);
         $events = array_map(function ($ev) {
             unset($ev['sort_ts']);
@@ -278,6 +312,8 @@ class SettingsController extends Controller
                 'total_batches' => UploadBatch::count(),
                 'total_plans' => CutPlan::count(),
                 'total_targets' => DailyTarget::count(),
+                'total_operators' => Operator::count(),
+                'total_attendances' => OperatorAttendance::count(),
                 'total_users' => User::count(),
             ],
             'events' => $events,
@@ -303,6 +339,8 @@ class SettingsController extends Controller
             'cut_plans' => CutPlan::orderBy('plan_date')->get(),
             'upload_batches' => UploadBatch::orderBy('created_at')->get(),
             'production_logs' => ProductionLog::orderBy('production_date')->get(),
+            'operators' => Operator::orderBy('section_id')->orderBy('sort_order')->get(),
+            'operator_attendances' => OperatorAttendance::orderBy('attendance_date')->get(),
         ]);
     }
 

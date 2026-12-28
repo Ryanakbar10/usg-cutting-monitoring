@@ -122,6 +122,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Operator Attendance & Master Operator (Leader Absensi per Section & Admin)
     Route::post('/attendance/operators', [AttendanceController::class, 'storeOperator']);
     Route::post('/attendance/operators/bulk', [AttendanceController::class, 'bulkStoreOperators']);
+    Route::post('/attendance/operators/bulk-delete', [AttendanceController::class, 'bulkDestroyOperators']);
     Route::put('/attendance/operators/{operator}', [AttendanceController::class, 'updateOperator']);
     Route::delete('/attendance/operators/{operator}', [AttendanceController::class, 'destroyOperator']);
     Route::post('/attendance/daily', [AttendanceController::class, 'saveDaily']);

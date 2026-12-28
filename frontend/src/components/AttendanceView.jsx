@@ -150,6 +150,7 @@ export default function AttendanceView({
   initialDate = null,
   initialSectionId = null,
   onOpenLogin,
+  onDirtyChange,
 }) {
   const { user, isAdmin, isManager, isAttendanceLeader, canManageAttendance } = useAuth();
 
@@ -216,9 +217,32 @@ export default function AttendanceView({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [busyOp, setBusyOp] = useState(false);
+  const [selectedOpIds, setSelectedOpIds] = useState([]);
 
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+
+  // Sync unsaved Attendance state to parent (App navigation guard) and browser close/refresh
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [dirty]);
+
+  const confirmDiscardIfDirty = () => {
+    if (!dirty) return true;
+    return window.confirm('Perubahan absensi belum disimpan. Lanjut tanpa menyimpan?');
+  };
 
   // Before login (or PPIC / Petugas Input), show Grafik Absensi only;
   // for Leader Absensi, Admin, and Manager (read-only), open full 3-tab view.
@@ -261,6 +285,10 @@ export default function AttendanceView({
     () => attendanceSections.find((s) => Number(s.id) === Number(selectedSectionId)) || attendanceSections[0] || null,
     [attendanceSections, selectedSectionId]
   );
+
+  useEffect(() => {
+    setSelectedOpIds([]);
+  }, [activeSection?.id]);
 
   const canEditActive = activeSection ? canManageAttendance(activeSection.id) : false;
 
@@ -603,9 +631,60 @@ export default function AttendanceView({
     try {
       const res = await api.delete(`/attendance/operators/${op.id}`);
       setMsg(res.data.message);
+      setSelectedOpIds((prev) => prev.filter((id) => id !== op.id));
       fetchOperators();
     } catch (e) {
       setErr(e.response?.data?.message || 'Gagal menghapus operator.');
+    } finally {
+      setBusyOp(false);
+    }
+  };
+
+  const allFilteredOpsSelected =
+    filteredOperators.length > 0 &&
+    filteredOperators.every((op) => selectedOpIds.includes(op.id));
+
+  const toggleSelectOp = (opId) => {
+    setSelectedOpIds((prev) =>
+      prev.includes(opId) ? prev.filter((id) => id !== opId) : [...prev, opId]
+    );
+  };
+
+  const toggleSelectAllFilteredOps = () => {
+    if (allFilteredOpsSelected) {
+      const filteredSet = new Set(filteredOperators.map((op) => op.id));
+      setSelectedOpIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      setSelectedOpIds((prev) => {
+        const merged = new Set(prev);
+        filteredOperators.forEach((op) => merged.add(op.id));
+        return Array.from(merged);
+      });
+    }
+  };
+
+  const handleBulkDeleteOps = async () => {
+    if (!selectedOpIds.length) return;
+    if (
+      !window.confirm(
+        `Hapus ${selectedOpIds.length} operator terpilih beserta seluruh riwayat absensinya?`
+      )
+    ) {
+      return;
+    }
+    setBusyOp(true);
+    setMsg('');
+    setErr('');
+    try {
+      const res = await api.post('/attendance/operators/bulk-delete', {
+        operator_ids: selectedOpIds,
+      });
+      setMsg(res.data.message);
+      setSelectedOpIds([]);
+      setEditingOpId(null);
+      fetchOperators();
+    } catch (e) {
+      setErr(e.response?.data?.message || 'Gagal menghapus operator terpilih.');
     } finally {
       setBusyOp(false);
     }
@@ -629,6 +708,8 @@ export default function AttendanceView({
                   key={tab.id}
                   type="button"
                   onClick={() => {
+                    if (subTab !== tab.id && !confirmDiscardIfDirty()) return;
+                    if (subTab !== tab.id) setDirty(false);
                     setSubTab(tab.id);
                     setMsg('');
                     setErr('');
@@ -700,6 +781,9 @@ export default function AttendanceView({
                   type="button"
                   title={sec.subtitle || sec.name}
                   onClick={() => {
+                    if (Number(activeSection?.id) !== Number(sec.id) && !confirmDiscardIfDirty()) {
+                      return;
+                    }
                     setSelectedSectionId(sec.id);
                     setMsg('');
                     setErr('');
@@ -746,6 +830,12 @@ export default function AttendanceView({
                       type="button"
                       title={sec.subtitle || sec.name}
                       onClick={() => {
+                        if (
+                          Number(activeSection?.id) !== Number(sec.id) &&
+                          !confirmDiscardIfDirty()
+                        ) {
+                          return;
+                        }
                         setSelectedSectionId(sec.id);
                         setMsg('');
                         setErr('');
@@ -814,7 +904,10 @@ export default function AttendanceView({
               <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
                 <button
                   type="button"
-                  onClick={() => setSelectedDate((d) => shiftDateISO(d, -1))}
+                  onClick={() => {
+                    if (!confirmDiscardIfDirty()) return;
+                    setSelectedDate((d) => shiftDateISO(d, -1));
+                  }}
                   title="Hari sebelumnya"
                   className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
                 >
@@ -823,12 +916,19 @@ export default function AttendanceView({
                 <input
                   type="date"
                   value={selectedDate}
-                  onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                  onChange={(e) => {
+                    if (!e.target.value || e.target.value === selectedDate) return;
+                    if (!confirmDiscardIfDirty()) return;
+                    setSelectedDate(e.target.value);
+                  }}
                   className="bg-transparent px-2 text-xs font-bold text-slate-800 outline-none"
                 />
                 <button
                   type="button"
-                  onClick={() => setSelectedDate((d) => shiftDateISO(d, 1))}
+                  onClick={() => {
+                    if (!confirmDiscardIfDirty()) return;
+                    setSelectedDate((d) => shiftDateISO(d, 1));
+                  }}
                   title="Hari berikutnya"
                   className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
                 >
@@ -838,7 +938,12 @@ export default function AttendanceView({
 
               <button
                 type="button"
-                onClick={() => setSelectedDate(getTodayISO())}
+                onClick={() => {
+                  const today = getTodayISO();
+                  if (selectedDate === today) return;
+                  if (!confirmDiscardIfDirty()) return;
+                  setSelectedDate(today);
+                }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Hari Ini
@@ -876,7 +981,11 @@ export default function AttendanceView({
                     type="button"
                     disabled={savingDaily}
                     onClick={handleSaveDaily}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
+                      dirty
+                        ? 'bg-amber-600 ring-2 ring-amber-300 hover:bg-amber-700'
+                        : 'bg-[#2F5BE0] hover:bg-blue-700'
+                    }`}
                   >
                     <Save className="h-3.5 w-3.5" />
                     {savingDaily ? 'Menyimpan...' : dirty ? 'Simpan Absensi *' : 'Simpan Absensi'}
@@ -885,6 +994,28 @@ export default function AttendanceView({
               )}
             </div>
           </div>
+
+          {/* Unsaved Changes Reminder Banner */}
+          {dirty && canEditActive && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 shadow-xs">
+              <span className="flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>
+                  Perubahan absensi belum disimpan. Klik <strong>Simpan Absensi</strong> agar data
+                  tidak hilang.
+                </span>
+              </span>
+              <button
+                type="button"
+                disabled={savingDaily}
+                onClick={handleSaveDaily}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-60"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingDaily ? 'Menyimpan...' : 'Simpan Sekarang'}
+              </button>
+            </div>
+          )}
 
           {/* 4 KPI Summary Cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -1328,9 +1459,32 @@ export default function AttendanceView({
           {/* Operator List */}
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
-              <h3 className="text-sm font-bold text-slate-900">
-                Daftar Operator — {activeSection?.name || ''} ({filteredOperators.length} orang)
-              </h3>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Daftar Operator — {activeSection?.name || ''} ({filteredOperators.length} orang)
+                </h3>
+                {canEditActive && selectedOpIds.length > 0 && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busyOp}
+                      onClick={handleBulkDeleteOps}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-60"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Hapus Terpilih ({selectedOpIds.length})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyOp}
+                      onClick={() => setSelectedOpIds([])}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="relative w-full sm:w-56">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
@@ -1356,6 +1510,18 @@ export default function AttendanceView({
                 <table className="w-full min-w-[520px] text-left text-xs">
                   <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
                     <tr>
+                      {canEditActive && (
+                        <th className="w-10 px-3 py-2.5 text-center">
+                          <input
+                            type="checkbox"
+                            checked={allFilteredOpsSelected}
+                            onChange={toggleSelectAllFilteredOps}
+                            aria-label="Pilih semua operator"
+                            title="Pilih semua operator"
+                            className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-rose-600"
+                          />
+                        </th>
+                      )}
                       <th className="w-14 px-4 py-2.5 text-center">No</th>
                       <th className="px-4 py-2.5">Nama Operator</th>
                       <th className="w-40 px-4 py-2.5">NIK</th>
@@ -1365,8 +1531,25 @@ export default function AttendanceView({
                   <tbody className="divide-y divide-slate-100">
                     {filteredOperators.map((op, idx) => {
                       const isEditing = editingOpId === op.id;
+                      const isSelected = selectedOpIds.includes(op.id);
                       return (
-                        <tr key={op.id} className="hover:bg-slate-50/70">
+                        <tr
+                          key={op.id}
+                          className={
+                            isSelected ? 'bg-rose-50/60 hover:bg-rose-50' : 'hover:bg-slate-50/70'
+                          }
+                        >
+                          {canEditActive && (
+                            <td className="px-3 py-2.5 text-center">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleSelectOp(op.id)}
+                                aria-label={`Pilih ${op.name}`}
+                                className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-rose-600"
+                              />
+                            </td>
+                          )}
                           <td className="px-4 py-2.5 text-center font-semibold text-slate-500">
                             {idx + 1}
                           </td>
