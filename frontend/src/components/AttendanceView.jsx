@@ -1022,6 +1022,39 @@ export default function AttendanceView({
             </div>
           </div>
 
+          {/* Holiday / Sunday Info Banner (non-blocking — overtime can still be recorded) */}
+          {(dailyData?.holiday || dailyData?.is_sunday) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-2.5 text-xs text-rose-800">
+              <span className="flex flex-wrap items-center gap-2 font-semibold">
+                <CalendarDays className="h-4 w-4 shrink-0 text-rose-600" />
+                <span>
+                  {dailyData?.holiday
+                    ? `${L('Tanggal Merah:', 'Holiday:')} ${dailyData.holiday.name}`
+                    : L('Hari Minggu (Libur)', 'Sunday (Day Off)')}
+                </span>
+                {dailyData?.holiday && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                      dailyData.holiday.type === 'company'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-700'
+                    }`}
+                  >
+                    {dailyData.holiday.type === 'company'
+                      ? L('Libur Pabrik / Cuti', 'Company Holiday')
+                      : L('Libur Nasional', 'National Holiday')}
+                  </span>
+                )}
+              </span>
+              <span className="text-[11px] text-rose-600">
+                {L(
+                  'Biarkan kosong jika libur, atau tetap isi jika lembur.',
+                  'Leave empty if off, or fill normally for overtime.'
+                )}
+              </span>
+            </div>
+          )}
+
           {/* Unsaved Changes Reminder Banner */}
           {dirty && canEditActive && (
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 shadow-xs">

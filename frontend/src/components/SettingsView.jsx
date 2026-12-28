@@ -3,6 +3,7 @@ import {
   Activity,
   BadgeCheck,
   Briefcase,
+  CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -31,6 +32,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatNumberID } from '../utils/formatters';
+import HolidayCalendarPanel from './HolidayCalendarPanel';
 import LoginAccessPanel from './LoginAccessPanel';
 
 function formatTimestampID(iso, lang = 'id') {
@@ -668,6 +670,7 @@ export default function SettingsView({
         {[
           { id: 'users', label: L('Akun, Role & Sandi', 'Accounts, Roles & PIN'), icon: Users },
           { id: 'sections_shifts', label: L('Kelola Section', 'Manage Sections'), icon: Layers },
+          { id: 'holidays', label: L('Kalender Libur', 'Holiday Calendar'), icon: CalendarDays },
           { id: 'activity', label: L('Log Aktivitas & Backup', 'Activity Log & Backup'), icon: Activity },
           { id: 'display', label: L('Tampilan & Bahasa', 'Display & Language'), icon: Monitor },
         ].map((tab) => {
@@ -710,6 +713,9 @@ export default function SettingsView({
 
       {/* TAB 4 (Admin): TAMPILAN & BAHASA */}
       {subTab === 'display' && renderDisplayAndLanguageCard()}
+
+      {/* TAB 5 (Admin): KALENDER HARI LIBUR */}
+      {subTab === 'holidays' && <HolidayCalendarPanel />}
 
       {/* TAB 1: AKUN, ROLE & SANDI */}
       {subTab === 'users' && (

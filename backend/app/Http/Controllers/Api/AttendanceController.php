@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Holiday;
 use App\Models\Operator;
 use App\Models\OperatorAttendance;
 use App\Models\Section;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class AttendanceController extends Controller
 {
@@ -266,9 +268,15 @@ class AttendanceController extends Controller
         });
 
         $totalOps = $operators->count();
+        $parsedDate = Carbon::parse($date);
+        $holiday = Schema::hasTable('holidays')
+            ? Holiday::where('holiday_date', $parsedDate->toDateString())->first(['id', 'holiday_date', 'name', 'type'])
+            : null;
 
         return response()->json([
             'date' => $date,
+            'is_sunday' => $parsedDate->dayOfWeek === Carbon::SUNDAY,
+            'holiday' => $holiday,
             'section' => [
                 'id' => $section->id,
                 'code' => $section->code,
@@ -417,15 +425,29 @@ class AttendanceController extends Controller
             }
         }
 
+        $monthHolidays = Schema::hasTable('holidays')
+            ? Holiday::whereBetween('holiday_date', [$start->toDateString(), $end->toDateString()])
+                ->orderBy('holiday_date')
+                ->get(['id', 'holiday_date', 'name', 'type'])
+            : collect();
+        $holidayByDate = $monthHolidays->keyBy(fn ($h) => Carbon::parse($h->holiday_date)->toDateString());
+
         $dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
         $days = [];
         $cursor = $start->copy();
         while ($cursor->lte($end)) {
+            $dStr = $cursor->toDateString();
+            $hol = $holidayByDate->get($dStr);
+            $isSunday = $cursor->dayOfWeek === Carbon::SUNDAY;
             $days[] = [
                 'day' => $cursor->day,
-                'date' => $cursor->toDateString(),
+                'date' => $dStr,
                 'day_name' => $dayNames[$cursor->dayOfWeek],
-                'is_sunday' => $cursor->dayOfWeek === Carbon::SUNDAY,
+                'is_sunday' => $isSunday,
+                'is_holiday' => $hol !== null,
+                'holiday_name' => $hol?->name,
+                'holiday_type' => $hol?->type,
+                'is_red_day' => $isSunday || $hol !== null,
             ];
             $cursor->addDay();
         }
@@ -466,6 +488,7 @@ class AttendanceController extends Controller
                 'color' => $section->color,
             ],
             'leader_name' => $leader?->name ?: "Leader {$section->name}",
+            'holidays' => $monthHolidays->values(),
             'days' => $days,
             'rows' => $rows,
             'daily_totals' => $dailyTotals,

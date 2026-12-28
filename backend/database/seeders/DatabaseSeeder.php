@@ -277,4 +277,86 @@ class DatabaseSeeder extends Seeder
 
         return $created;
     }
+
+    /**
+     * Seeds default Indonesian national holidays (2025–2027) ONLY when the holidays table is empty,
+     * so Admin edits/deletions are always respected on subsequent /api/setup runs.
+     */
+    public static function seedDefaultHolidays(): int
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('holidays')) {
+            return 0;
+        }
+        if (\App\Models\Holiday::count() > 0) {
+            return 0;
+        }
+
+        $defaults = [
+            // 2025
+            ['2025-01-01', 'Tahun Baru Masehi 2025', 'national'],
+            ['2025-01-27', 'Isra Mikraj Nabi Muhammad SAW', 'national'],
+            ['2025-01-29', 'Tahun Baru Imlek 2576', 'national'],
+            ['2025-03-29', 'Hari Suci Nyepi 1947', 'national'],
+            ['2025-03-31', 'Hari Raya Idul Fitri 1446 H', 'national'],
+            ['2025-04-01', 'Hari Raya Idul Fitri 1446 H', 'national'],
+            ['2025-04-18', 'Wafat Yesus Kristus', 'national'],
+            ['2025-05-01', 'Hari Buruh Internasional', 'national'],
+            ['2025-05-12', 'Hari Raya Waisak 2569', 'national'],
+            ['2025-05-29', 'Kenaikan Yesus Kristus', 'national'],
+            ['2025-06-01', 'Hari Lahir Pancasila', 'national'],
+            ['2025-06-06', 'Hari Raya Idul Adha 1446 H', 'national'],
+            ['2025-06-27', 'Tahun Baru Islam 1447 H', 'national'],
+            ['2025-08-17', 'Hari Kemerdekaan RI', 'national'],
+            ['2025-09-05', 'Maulid Nabi Muhammad SAW', 'national'],
+            ['2025-12-25', 'Hari Raya Natal', 'national'],
+            // 2026
+            ['2026-01-01', 'Tahun Baru Masehi 2026', 'national'],
+            ['2026-01-16', 'Isra Mikraj Nabi Muhammad SAW', 'national'],
+            ['2026-02-17', 'Tahun Baru Imlek 2577', 'national'],
+            ['2026-03-19', 'Hari Suci Nyepi 1948', 'national'],
+            ['2026-03-21', 'Hari Raya Idul Fitri 1447 H', 'national'],
+            ['2026-03-22', 'Hari Raya Idul Fitri 1447 H', 'national'],
+            ['2026-04-03', 'Wafat Yesus Kristus', 'national'],
+            ['2026-05-01', 'Hari Buruh Internasional', 'national'],
+            ['2026-05-14', 'Kenaikan Yesus Kristus', 'national'],
+            ['2026-05-27', 'Hari Raya Idul Adha 1447 H', 'national'],
+            ['2026-05-31', 'Hari Raya Waisak 2570', 'national'],
+            ['2026-06-01', 'Hari Lahir Pancasila', 'national'],
+            ['2026-06-16', 'Tahun Baru Islam 1448 H', 'national'],
+            ['2026-08-17', 'Hari Kemerdekaan RI', 'national'],
+            ['2026-08-25', 'Maulid Nabi Muhammad SAW', 'national'],
+            ['2026-12-25', 'Hari Raya Natal', 'national'],
+            // 2027
+            ['2027-01-01', 'Tahun Baru Masehi 2027', 'national'],
+            ['2027-01-05', 'Isra Mikraj Nabi Muhammad SAW', 'national'],
+            ['2027-02-06', 'Tahun Baru Imlek 2578', 'national'],
+            ['2027-03-09', 'Hari Suci Nyepi 1949', 'national'],
+            ['2027-03-10', 'Hari Raya Idul Fitri 1448 H', 'national'],
+            ['2027-03-11', 'Hari Raya Idul Fitri 1448 H', 'national'],
+            ['2027-03-26', 'Wafat Yesus Kristus', 'national'],
+            ['2027-05-01', 'Hari Buruh Internasional', 'national'],
+            ['2027-05-06', 'Kenaikan Yesus Kristus', 'national'],
+            ['2027-05-17', 'Hari Raya Idul Adha 1448 H', 'national'],
+            ['2027-05-20', 'Hari Raya Waisak 2571', 'national'],
+            ['2027-06-01', 'Hari Lahir Pancasila', 'national'],
+            ['2027-06-06', 'Tahun Baru Islam 1449 H', 'national'],
+            ['2027-08-17', 'Hari Kemerdekaan RI', 'national'],
+            ['2027-08-15', 'Maulid Nabi Muhammad SAW', 'national'],
+            ['2027-12-25', 'Hari Raya Natal', 'national'],
+        ];
+
+        $now = now();
+        $rows = array_map(fn ($item) => [
+            'holiday_date' => $item[0],
+            'name' => $item[1],
+            'type' => $item[2],
+            'created_by' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $defaults);
+
+        \App\Models\Holiday::insertOrIgnore($rows);
+
+        return count($rows);
+    }
 }

@@ -131,9 +131,10 @@ function createAttendancePdfDoc(monthlyData) {
   const headRow2 = [];
   for (let d = 1; d <= daysInMonth; d++) {
     const dayObj = days[d - 1];
+    const isRedDay = Boolean(dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day);
     headRow2.push({
       content: String(d),
-      styles: dayObj?.is_sunday
+      styles: isRedDay
         ? { fillColor: [254, 205, 211], textColor: [159, 18, 57], halign: 'center' }
         : { fillColor: [30, 58, 138], textColor: [255, 255, 255], halign: 'center' },
     });
@@ -262,7 +263,7 @@ function createAttendancePdfDoc(monthlyData) {
           data.cell.styles.fillColor = STATUS_COLORS[rawCode].fill;
           data.cell.styles.textColor = STATUS_COLORS[rawCode].text;
           data.cell.styles.fontStyle = 'bold';
-        } else if (dayObj?.is_sunday) {
+        } else if (dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day) {
           data.cell.styles.fillColor = [255, 241, 242];
         }
       }

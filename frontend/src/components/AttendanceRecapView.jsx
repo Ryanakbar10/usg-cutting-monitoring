@@ -428,19 +428,28 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                   <th className="min-w-[80px] border-r border-b border-slate-200 px-2.5 py-2">
                     NIK
                   </th>
-                  {(monthlyData.days || []).map((d) => (
-                    <th
-                      key={d.day}
-                      onClick={() => onOpenDateInAttendance?.(d.date, activeSection?.id)}
-                      title={`Buka absensi harian tgl ${formatDateID(d.date)}`}
-                      className={`min-w-[30px] cursor-pointer border-r border-b border-slate-200 px-1 py-2 text-center transition hover:bg-blue-100 ${
-                        d.is_sunday ? 'bg-rose-50 text-rose-600' : ''
-                      }`}
-                    >
-                      <div>{d.day}</div>
-                      <div className="text-[9px] font-medium opacity-75">{d.day_name}</div>
-                    </th>
-                  ))}
+                  {(monthlyData.days || []).map((d) => {
+                    const isRed = Boolean(d.is_red_day || d.is_sunday || d.is_holiday);
+                    return (
+                      <th
+                        key={d.day}
+                        onClick={() => onOpenDateInAttendance?.(d.date, activeSection?.id)}
+                        title={
+                          d.holiday_name
+                            ? `${formatDateID(d.date)} — ${d.holiday_name}`
+                            : `${L('Buka absensi harian tgl', 'Open daily attendance')} ${formatDateID(d.date)}`
+                        }
+                        className={`min-w-[30px] cursor-pointer border-r border-b border-slate-200 px-1 py-2 text-center transition hover:bg-blue-100 ${
+                          isRed ? 'bg-rose-50 text-rose-600' : ''
+                        }`}
+                      >
+                        <div>{d.day}</div>
+                        <div className="text-[9px] font-medium opacity-75">
+                          {d.is_holiday ? 'LBR' : d.day_name}
+                        </div>
+                      </th>
+                    );
+                  })}
                   {STATUS_OPTIONS.map((s) => (
                     <th
                       key={s.code}
@@ -467,12 +476,14 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                     {(monthlyData.days || []).map((d) => {
                       const code = op.records?.[String(d.day)] || '';
                       const st = STATUS_MAP[code];
+                      const isRed = Boolean(d.is_red_day || d.is_sunday || d.is_holiday);
                       return (
                         <td
                           key={d.day}
                           onClick={() => onOpenDateInAttendance?.(d.date, activeSection?.id)}
+                          title={d.holiday_name || undefined}
                           className={`cursor-pointer border-r border-slate-100 px-1 py-1.5 text-center font-bold ${
-                            d.is_sunday && !st ? 'bg-rose-50/40' : ''
+                            isRed && !st ? 'bg-rose-50/50' : ''
                           }`}
                         >
                           {st ? (
@@ -536,8 +547,30 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           </div>
         )}
 
-        {/* Official Legend */}
-        <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+        {/* Official Legend + Month Holidays */}
+        <div className="space-y-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+          {(monthlyData?.holidays?.length || 0) > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-bold text-rose-700">
+                {L('Tanggal Merah:', 'Holidays:')}
+              </span>
+              {monthlyData.holidays.map((h) => {
+                const dayNum = Number(String(h.holiday_date || '').slice(8, 10));
+                return (
+                  <span
+                    key={h.id}
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                      h.type === 'company'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-700'
+                    }`}
+                  >
+                    Tgl {dayNum}: {h.name}
+                  </span>
+                );
+              })}
+            </div>
+          )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
             {STATUS_OPTIONS.map((opt) => (
               <span key={opt.code} className="inline-flex items-center gap-1">

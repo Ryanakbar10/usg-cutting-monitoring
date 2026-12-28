@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\CutPlan;
 use App\Models\DailyTarget;
+use App\Models\Holiday;
 use App\Models\Operator;
 use App\Models\OperatorAttendance;
 use App\Models\ProductionLog;
@@ -341,6 +342,9 @@ class SettingsController extends Controller
             'production_logs' => ProductionLog::orderBy('production_date')->get(),
             'operators' => Operator::orderBy('section_id')->orderBy('sort_order')->get(),
             'operator_attendances' => OperatorAttendance::orderBy('attendance_date')->get(),
+            'holidays' => \Illuminate\Support\Facades\Schema::hasTable('holidays')
+                ? Holiday::orderBy('holiday_date')->get()
+                : [],
         ]);
     }
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CutPlanController;
 use App\Http\Controllers\Api\CuttingOrderController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\HolidayController;
 use App\Http\Controllers\Api\ProductionLogController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingsController;
@@ -31,6 +32,7 @@ Route::get('/setup', function () {
                 'personal_access_tokens' => '2026_12_19_020518_create_personal_access_tokens_table',
                 'operators' => '2026_12_23_000016_create_operators_table',
                 'operator_attendances' => '2026_12_23_000017_create_operator_attendances_table',
+                'holidays' => '2026_12_28_000019_create_holidays_table',
             ];
             foreach ($tableToMigration as $table => $migration) {
                 if (Schema::hasTable($table) && DB::table('migrations')->where('migration', $migration)->doesntExist()) {
@@ -46,12 +48,15 @@ Route::get('/setup', function () {
             $seeded = true;
         }
         $addedLeaders = \Database\Seeders\DatabaseSeeder::seedAttendanceLeaders();
+        $seededHolidays = \Database\Seeders\DatabaseSeeder::seedDefaultHolidays();
 
         return response()->json([
             'status' => 'ok',
             'migrated' => true,
             'seeded_initial_accounts' => $seeded,
             'added_attendance_leaders' => $addedLeaders,
+            'seeded_holidays' => $seededHolidays,
+            'holidays_count' => Schema::hasTable('holidays') ? \App\Models\Holiday::count() : 0,
             'sections_count' => \App\Models\Section::count(),
             'users_count' => \App\Models\User::count(),
         ]);
@@ -80,6 +85,7 @@ Route::get('/attendance/operators', [AttendanceController::class, 'operators']);
 Route::get('/attendance/daily', [AttendanceController::class, 'daily']);
 Route::get('/attendance/monthly', [AttendanceController::class, 'monthly']);
 Route::get('/attendance/analytics', [AttendanceController::class, 'analytics']);
+Route::get('/holidays', [HolidayController::class, 'index']);
 
 // Auth
 Route::post('/auth/login', [AuthController::class, 'login']);
@@ -126,4 +132,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/attendance/operators/{operator}', [AttendanceController::class, 'updateOperator']);
     Route::delete('/attendance/operators/{operator}', [AttendanceController::class, 'destroyOperator']);
     Route::post('/attendance/daily', [AttendanceController::class, 'saveDaily']);
+
+    // Holiday Calendar (Admin)
+    Route::post('/holidays', [HolidayController::class, 'store']);
+    Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy']);
 });

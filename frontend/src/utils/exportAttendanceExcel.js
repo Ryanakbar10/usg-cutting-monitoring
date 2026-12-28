@@ -113,18 +113,19 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dayObj = days[d - 1];
+    const isRedDay = Boolean(dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day);
     const cell = ws.getCell(7, 3 + d);
     cell.value = d;
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: dayObj?.is_sunday ? 'FFFECDD3' : 'FF1E3A8A' },
+      fgColor: { argb: isRedDay ? 'FFFECDD3' : 'FF1E3A8A' },
     };
     cell.font = {
       name: 'Calibri',
       size: 9,
       bold: true,
-      color: { argb: dayObj?.is_sunday ? 'FF9F1239' : 'FFFFFFFF' },
+      color: { argb: isRedDay ? 'FF9F1239' : 'FFFFFFFF' },
     };
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.border = thinBorder;
@@ -192,7 +193,7 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
       if (st) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${st.fill}` } };
         cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: `FF${st.font}` } };
-      } else if (dayObj?.is_sunday) {
+      } else if (dayObj?.is_sunday || dayObj?.is_holiday || dayObj?.is_red_day) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
       } else {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
