@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { formatDateLang, formatMonthLang, useLanguage } from '../context/LanguageContext';
 import { exportMonthlyAttendanceExcel } from '../utils/exportAttendanceExcel';
 import { formatDateID, getTodayISO } from '../utils/formatters';
 import AttendanceChartCard from './AttendanceChartCard';
@@ -153,6 +154,7 @@ export default function AttendanceView({
   onDirtyChange,
 }) {
   const { user, isAdmin, isManager, isAttendanceLeader, canManageAttendance } = useAuth();
+  const { lang, L } = useLanguage();
 
   const allAttendanceSections = useMemo(() => {
     const filtered = sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code));
@@ -242,7 +244,12 @@ export default function AttendanceView({
 
   const confirmDiscardIfDirty = () => {
     if (!dirty) return true;
-    return window.confirm('Perubahan absensi belum disimpan. Lanjut tanpa menyimpan?');
+    return window.confirm(
+      L(
+        'Perubahan absensi belum disimpan. Lanjut tanpa menyimpan?',
+        'Unsaved attendance changes will be lost. Continue without saving?'
+      )
+    );
   };
 
   // Before login (or PPIC / Petugas Input), show Grafik Absensi only;
@@ -700,9 +707,9 @@ export default function AttendanceView({
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { id: 'daily', label: 'Absensi Harian', icon: UserCheck },
-              { id: 'chart', label: 'Grafik Absensi', icon: TrendingUp },
-              { id: 'operators', label: 'Daftar Operator', icon: Users },
+              { id: 'daily', label: L('Absensi Harian', 'Daily Attendance'), icon: UserCheck },
+              { id: 'chart', label: L('Grafik Absensi', 'Attendance Chart'), icon: TrendingUp },
+              { id: 'operators', label: L('Daftar Operator', 'Operator List'), icon: Users },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = subTab === tab.id;
@@ -734,14 +741,17 @@ export default function AttendanceView({
             {isManager ? (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200">
                 <Lock className="h-3.5 w-3.5" />
-                Manager — Akses Lihat Semua Tim (Read-Only)
+                {L('Manager — Akses Lihat Semua Tim (Read-Only)', 'Manager — View All Teams (Read-Only)')}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {isAdmin
-                  ? 'Admin — Akses Penuh Semua Section'
-                  : `Leader Absensi — ${activeSection?.name || ''}`}
+                  ? L('Admin — Akses Penuh Semua Section', 'Admin — Full Access All Sections')
+                  : L(
+                      `Leader Absensi — ${activeSection?.name || ''}`,
+                      `Attendance Leader — ${activeSection?.name || ''}`
+                    )}
               </span>
             )}
           </div>
@@ -959,11 +969,11 @@ export default function AttendanceView({
                 }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Hari Ini
+                {L('Hari Ini', 'Today')}
               </button>
 
               <span className="text-xs font-semibold text-slate-500">
-                {formatDateID(selectedDate)}
+                {formatDateLang(selectedDate, lang)}
               </span>
             </div>
 
@@ -974,7 +984,7 @@ export default function AttendanceView({
                   type="text"
                   value={dailySearch}
                   onChange={(e) => setDailySearch(e.target.value)}
-                  placeholder="Cari nama / NIK..."
+                  placeholder={L('Cari nama / NIK...', 'Search name / ID...')}
                   className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>
@@ -987,7 +997,7 @@ export default function AttendanceView({
                     className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                   >
                     <CheckCheck className="h-3.5 w-3.5" />
-                    Semua Hadir (✓)
+                    {L('Semua Hadir (✓)', 'All Present (✓)')}
                   </button>
 
                   <button
@@ -1001,7 +1011,11 @@ export default function AttendanceView({
                     }`}
                   >
                     <Save className="h-3.5 w-3.5" />
-                    {savingDaily ? 'Menyimpan...' : dirty ? 'Simpan Absensi *' : 'Simpan Absensi'}
+                    {savingDaily
+                      ? L('Menyimpan...', 'Saving...')
+                      : dirty
+                        ? L('Simpan Absensi *', 'Save Attendance *')
+                        : L('Simpan Absensi', 'Save Attendance')}
                   </button>
                 </>
               )}
@@ -1014,8 +1028,10 @@ export default function AttendanceView({
               <span className="flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
                 <span>
-                  Perubahan absensi belum disimpan. Klik <strong>Simpan Absensi</strong> agar data
-                  tidak hilang.
+                  {L(
+                    'Perubahan absensi belum disimpan. Klik Simpan Absensi agar data tidak hilang.',
+                    'Unsaved attendance changes. Click Save Attendance so your entries are not lost.'
+                  )}
                 </span>
               </span>
               <button
@@ -1025,7 +1041,7 @@ export default function AttendanceView({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-60"
               >
                 <Save className="h-3.5 w-3.5" />
-                {savingDaily ? 'Menyimpan...' : 'Simpan Sekarang'}
+                {savingDaily ? L('Menyimpan...', 'Saving...') : L('Simpan Sekarang', 'Save Now')}
               </button>
             </div>
           )}
@@ -1033,33 +1049,43 @@ export default function AttendanceView({
           {/* 4 KPI Summary Cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-slate-500">Total Operator</p>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {L('Total Operator', 'Total Operators')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-slate-900">{liveStats.total}</p>
               <p className="mt-0.5 text-[11px] text-slate-400">
                 Section {activeSection?.name || '-'}
               </p>
             </div>
             <div className="rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-emerald-700">Hadir (✓)</p>
+              <p className="text-[11px] font-semibold text-emerald-700">
+                {L('Hadir (✓)', 'Present (✓)')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-emerald-600">{liveStats.hadir}</p>
               <p className="mt-0.5 text-[11px] text-slate-400">
                 {liveStats.total > 0
-                  ? `${Math.round((liveStats.hadir / liveStats.total) * 100)}% kehadiran`
-                  : '0% kehadiran'}
+                  ? `${Math.round((liveStats.hadir / liveStats.total) * 100)}% ${L('kehadiran', 'attendance')}`
+                  : `0% ${L('kehadiran', 'attendance')}`}
               </p>
             </div>
             <div className="rounded-2xl border border-rose-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-rose-700">Tidak Hadir</p>
+              <p className="text-[11px] font-semibold text-rose-700">
+                {L('Tidak Hadir', 'Absent')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-rose-600">{liveStats.absent}</p>
               <p className="mt-0.5 text-[11px] text-slate-400">
                 S:{liveStats.byCode.S} • CT:{liveStats.byCode.CT} • P:{liveStats.byCode.P} • A:{liveStats.byCode.A}
               </p>
             </div>
             <div className="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-amber-700">Belum Diabsen</p>
+              <p className="text-[11px] font-semibold text-amber-700">
+                {L('Belum Diabsen', 'Not Recorded')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-amber-600">{liveStats.unrecorded}</p>
               <p className="mt-0.5 text-[11px] text-slate-400">
-                {dirty ? 'Ada perubahan belum disimpan' : 'Tersinkron ke database'}
+                {dirty
+                  ? L('Ada perubahan belum disimpan', 'Unsaved changes')
+                  : L('Tersinkron ke database', 'Synced to database')}
               </p>
             </div>
           </div>
@@ -1473,7 +1499,8 @@ export default function AttendanceView({
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">
-                Daftar Operator — {activeSection?.name || ''} ({filteredOperators.length} orang)
+                {L('Daftar Operator', 'Operator List')} — {activeSection?.name || ''} ({filteredOperators.length}{' '}
+                {L('orang', 'pax')})
               </h3>
               <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                 {canEditActive && filteredOperators.length > 0 && (
@@ -1486,7 +1513,7 @@ export default function AttendanceView({
                         className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-45"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        Hapus Terpilih ({selectedOpIds.length})
+                        {L('Hapus Terpilih', 'Delete Selected')} ({selectedOpIds.length})
                       </button>
                       <button
                         type="button"
@@ -1497,7 +1524,7 @@ export default function AttendanceView({
                         }}
                         className="h-8 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                       >
-                        Batal
+                        {L('Batal', 'Cancel')}
                       </button>
                     </div>
                   ) : (
@@ -1511,7 +1538,7 @@ export default function AttendanceView({
                       className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/80 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
                     >
                       <ListChecks className="h-3.5 w-3.5" />
-                      Pilih Hapus
+                      {L('Pilih Hapus', 'Select to Delete')}
                     </button>
                   )
                 )}
@@ -1521,7 +1548,7 @@ export default function AttendanceView({
                     type="text"
                     value={opSearch}
                     onChange={(e) => setOpSearch(e.target.value)}
-                    placeholder="Cari nama / NIK..."
+                    placeholder={L('Cari nama / NIK...', 'Search name / ID...')}
                     className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>

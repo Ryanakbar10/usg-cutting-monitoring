@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function LoginModal({ open, onClose, onSuccess }) {
   const { user, login } = useAuth();
+  const { L } = useLanguage();
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -45,7 +47,13 @@ export default function LoginModal({ open, onClose, onSuccess }) {
       onSuccess?.(loggedInUser);
       onClose?.();
     } catch (err) {
-      setError(err.response?.data?.message || 'Password salah. Periksa kembali password Anda.');
+      setError(
+        err.response?.data?.message ||
+          L(
+            'Password salah. Periksa kembali password Anda.',
+            'Wrong password. Please check your password and try again.'
+          )
+      );
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);
@@ -113,9 +121,11 @@ export default function LoginModal({ open, onClose, onSuccess }) {
 
         {/* Form Body */}
         <div className="p-6">
-          <h2 className="text-lg font-extrabold text-slate-900">Masuk ke Sistem</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">
+            {L('Masuk ke Sistem', 'Sign In')}
+          </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Masukkan password akses Anda.
+            {L('Masukkan password akses Anda.', 'Enter your access password.')}
           </p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -151,7 +161,7 @@ export default function LoginModal({ open, onClose, onSuccess }) {
                     setPassword(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Masukkan password..."
+                  placeholder={L('Masukkan password...', 'Enter password...')}
                   className={`w-full rounded-2xl border py-3 pr-10 pl-10 text-sm font-semibold tracking-widest text-slate-900 outline-none transition placeholder:font-normal placeholder:tracking-normal focus:bg-white focus:ring-4 ${
                     error
                       ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15'
@@ -177,11 +187,11 @@ export default function LoginModal({ open, onClose, onSuccess }) {
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Memverifikasi...</span>
+                  <span>{L('Memverifikasi...', 'Verifying...')}</span>
                 </>
               ) : (
                 <>
-                  <span>Masuk Sekarang</span>
+                  <span>{L('Masuk Sekarang', 'Sign In Now')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}

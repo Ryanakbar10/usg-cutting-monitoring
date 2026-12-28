@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { formatMonthLang, useLanguage } from '../context/LanguageContext';
 import { exportMonthlyAttendanceExcel } from '../utils/exportAttendanceExcel';
 import { formatDateID, getTodayISO } from '../utils/formatters';
 import {
@@ -73,6 +74,7 @@ function formatMonthLabel(monthISO) {
 
 export default function AttendanceRecapView({ sections = [], onOpenDateInAttendance }) {
   const { user, isAttendanceLeader } = useAuth();
+  const { lang, L } = useLanguage();
 
   const allAttendanceSections = useMemo(() => {
     const filtered = sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code));
@@ -313,12 +315,12 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="min-w-[135px] px-2 text-center text-xs font-bold text-slate-800">
-              {formatMonthLabel(selectedMonth)}
+              {formatMonthLang(selectedMonth, lang)}
             </span>
             <button
               type="button"
               onClick={() => setSelectedMonth((m) => shiftMonthISO(m, 1))}
-              title="Bulan berikutnya"
+              title={L('Bulan berikutnya', 'Next month')}
               className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-slate-900"
             >
               <ChevronRight className="h-4 w-4" />
@@ -327,13 +329,13 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
             <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">
-              Operator: {totalOps} Org
+              {L('Operator:', 'Operators:')} {totalOps} {L('Org', 'Pax')}
             </span>
             <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-700">
-              Total Hadir: {totalH}
+              {L('Total Hadir:', 'Total Present:')} {totalH}
             </span>
             <span className="rounded-lg bg-rose-50 px-2.5 py-1 text-rose-700">
-              Total Tidak Hadir: {totalAbs}
+              {L('Total Tidak Hadir:', 'Total Absent:')} {totalAbs}
             </span>
           </div>
         </div>
@@ -391,22 +393,26 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
           <div>
             <h3 className="text-sm font-extrabold text-slate-900">
-              DAFTAR ABSENSI OPERATOR — {activeSection?.name?.toUpperCase() || ''}
+              {L('DAFTAR ABSENSI OPERATOR', 'OPERATOR ATTENDANCE LIST')} —{' '}
+              {activeSection?.name?.toUpperCase() || ''}
             </h3>
             <p className="text-[11px] text-slate-500">
               Leader: <strong>{monthlyData?.leader_name || '-'}</strong> •{' '}
-              <strong>{formatMonthLabel(selectedMonth)}</strong>
+              <strong>{formatMonthLang(selectedMonth, lang)}</strong>
             </p>
           </div>
         </div>
 
         {loading ? (
           <p className="px-5 py-10 text-center text-xs text-slate-400">
-            Memuat rekap absensi bulanan...
+            {L('Memuat rekap absensi bulanan...', 'Loading monthly attendance recap...')}
           </p>
         ) : !monthlyData?.rows?.length ? (
           <p className="px-5 py-10 text-center text-xs text-slate-400">
-            Belum ada operator di {activeSection?.name}.
+            {L(
+              `Belum ada operator di ${activeSection?.name}.`,
+              `No operators registered in ${activeSection?.name} yet.`
+            )}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -417,7 +423,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                     No
                   </th>
                   <th className="sticky left-9 z-10 min-w-[155px] border-r border-b border-slate-200 bg-slate-50 px-3 py-2">
-                    Nama
+                    {L('Nama', 'Name')}
                   </th>
                   <th className="min-w-[80px] border-r border-b border-slate-200 px-2.5 py-2">
                     NIK

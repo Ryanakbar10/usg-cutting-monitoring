@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Maximize2, Menu, Minimize2, Moon, Sun, User as UserIcon } from 'lucide-react';
 import api from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import AttendanceRecapView from './components/AttendanceRecapView';
 import AttendanceView from './components/AttendanceView';
 import DashboardView from './components/DashboardView';
@@ -16,6 +17,7 @@ import { getTodayISO } from './utils/formatters';
 
 function AppShell() {
   const { user } = useAuth();
+  const { L } = useLanguage();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loginOpen, setLoginOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -158,7 +160,10 @@ function AppShell() {
         attendanceDirty &&
         nextTab !== 'attendance' &&
         !window.confirm(
-          'Perubahan absensi belum disimpan. Pindah halaman tanpa menyimpan?'
+          L(
+            'Perubahan absensi belum disimpan. Pindah halaman tanpa menyimpan?',
+            'Unsaved attendance changes will be lost. Leave this page without saving?'
+          )
         )
       ) {
         return;
@@ -168,7 +173,7 @@ function AppShell() {
       }
       setActiveTab(nextTab);
     },
-    [activeTab, attendanceDirty]
+    [activeTab, attendanceDirty, L]
   );
 
   const handleGoToUploadFromDetail = (secId, plan = null) => {
@@ -214,50 +219,50 @@ function AppShell() {
 
   const pageMeta = {
     dashboard: {
-      title: 'Production Dashboard',
+      title: L('Production Dashboard', 'Production Dashboard'),
       subtitle: 'Ungaran Sari Garments — Cutting Dress 2',
     },
     upload:
       user?.role === 'ppic'
         ? {
-            title: 'Plan Cut & Target WIP',
-            subtitle: 'Jadwal potong & target bulanan',
+            title: L('Plan Cut & Target WIP', 'Plan Cut & WIP Target'),
+            subtitle: L('Jadwal potong & target bulanan', 'Cutting schedule & monthly targets'),
           }
         : user?.role === 'manager'
           ? {
-              title: 'Input Cutting, Plan Cut & WIP',
-              subtitle: 'Mode lihat — Cutting Dress 2',
+              title: L('Input Cutting, Plan Cut & WIP', 'Cutting Input, Plan Cut & WIP'),
+              subtitle: L('Mode lihat — Cutting Dress 2', 'Read-only view — Cutting Dress 2'),
             }
           : user?.role === 'leader'
             ? {
-                title: 'Input & Upload Cutting',
-                subtitle: 'Input & upload output section',
+                title: L('Input & Upload Cutting', 'Cutting Input & Upload'),
+                subtitle: L('Input & upload output section', 'Section output input & upload'),
               }
             : {
-                title: 'Input & Upload',
+                title: L('Input & Upload', 'Input & Upload'),
                 subtitle: 'Cutting Dress 2',
               },
     reports: {
-      title: 'Laporan Produksi',
-      subtitle: 'Rekap Style, No. LOT & Catatan',
+      title: L('Laporan Produksi', 'Production Reports'),
+      subtitle: L('Rekap Style, No. LOT & Catatan', 'Style summary, LOT No. & logs'),
     },
     attendance: {
-      title: 'Absensi Karyawan',
+      title: L('Absensi Karyawan', 'Employee Attendance'),
       subtitle: 'Cutting Dress 2',
     },
     attendance_recap: {
-      title: 'Rekap Absensi Bulanan',
-      subtitle: 'Matriks 1–31 • PDF & Excel',
+      title: L('Rekap Absensi Bulanan', 'Monthly Attendance Recap'),
+      subtitle: L('Matriks 1–31 • PDF & Excel', 'Day 1–31 Matrix • PDF & Excel'),
     },
     settings:
       user && user.role !== 'admin'
         ? {
-            title: 'Pengaturan',
-            subtitle: 'Profil & preferensi tampilan',
+            title: L('Pengaturan', 'Settings'),
+            subtitle: L('Profil, tampilan & bahasa', 'Profile, display & language'),
           }
         : {
-            title: 'Pengaturan Sistem',
-            subtitle: 'Akun, Section, Log & Backup',
+            title: L('Pengaturan Sistem', 'System Settings'),
+            subtitle: L('Akun, Section, Log, Backup & Tampilan', 'Accounts, Sections, Logs, Backup & Display'),
           },
   }[activeTab];
 
@@ -361,7 +366,7 @@ function AppShell() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
-            {/* Date, Night Mode & TV Mode shown on Dashboard only */}
+            {/* Date, Night Mode (guests only) & TV Mode shown on Dashboard only */}
             {activeTab === 'dashboard' && (
               <>
                 <input
@@ -371,33 +376,51 @@ function AppShell() {
                   className="h-9 cursor-pointer rounded-xl border border-slate-200/80 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs outline-none transition hover:border-blue-300 focus:border-blue-500"
                 />
 
-                {/* Night Mode Toggle on Main Dashboard */}
-                <button
-                  type="button"
-                  onClick={() => setDarkMode((prev) => !prev)}
-                  aria-label={darkMode ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Malam'}
-                  title={darkMode ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Malam (Night Mode)'}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-blue-300"
-                >
-                  {darkMode ? (
-                    <>
-                      <Sun className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                      <span className="hidden sm:inline">Mode Terang</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                      <span className="hidden sm:inline">Mode Malam</span>
-                    </>
-                  )}
-                </button>
+                {/* Night Mode Toggle on Main Dashboard: shown ONLY when logged out (logged-in roles change theme in Settings) */}
+                {!user && (
+                  <button
+                    type="button"
+                    onClick={() => setDarkMode((prev) => !prev)}
+                    aria-label={
+                      darkMode
+                        ? L('Aktifkan Mode Terang', 'Switch to Light Mode')
+                        : L('Aktifkan Mode Malam', 'Switch to Dark Mode')
+                    }
+                    title={
+                      darkMode
+                        ? L('Ganti ke Mode Terang', 'Switch to Light Mode')
+                        : L('Ganti ke Mode Malam (Night Mode)', 'Switch to Dark Mode')
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-blue-300"
+                  >
+                    {darkMode ? (
+                      <>
+                        <Sun className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                        <span className="hidden sm:inline">{L('Mode Terang', 'Light Mode')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                        <span className="hidden sm:inline">{L('Mode Malam', 'Dark Mode')}</span>
+                      </>
+                    )}
+                  </button>
+                )}
 
                 {/* TV Fullscreen Toggle on Main Dashboard */}
                 <button
                   type="button"
                   onClick={toggleTvMode}
-                  aria-label={isTvActive ? 'Keluar Mode TV Fullscreen' : 'Tampilkan Mode TV Fullscreen'}
-                  title={isTvActive ? 'Keluar Mode TV (ESC)' : 'Layar Penuh untuk TV Monitoring'}
+                  aria-label={
+                    isTvActive
+                      ? L('Keluar Mode TV Fullscreen', 'Exit Fullscreen TV Mode')
+                      : L('Tampilkan Mode TV Fullscreen', 'Enter Fullscreen TV Mode')
+                  }
+                  title={
+                    isTvActive
+                      ? L('Keluar Mode TV (ESC)', 'Exit TV Mode (ESC)')
+                      : L('Layar Penuh untuk TV Monitoring', 'Fullscreen for TV Monitoring')
+                  }
                   className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold shadow-xs transition ${
                     isTvActive
                       ? 'bg-[#2F5BE0] text-white hover:bg-blue-700'
@@ -407,12 +430,12 @@ function AppShell() {
                   {isTvActive ? (
                     <>
                       <Minimize2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="hidden sm:inline">Keluar TV</span>
+                      <span className="hidden sm:inline">{L('Keluar TV', 'Exit TV')}</span>
                     </>
                   ) : (
                     <>
                       <Maximize2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-                      <span className="hidden sm:inline">Mode TV</span>
+                      <span className="hidden sm:inline">{L('Mode TV', 'TV Mode')}</span>
                     </>
                   )}
                 </button>
@@ -486,7 +509,7 @@ function AppShell() {
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  Input Output Cutting (Mode Lihat)
+                  {L('Input Output Cutting (Mode Lihat)', 'Cutting Output Input (View Only)')}
                 </button>
                 <button
                   type="button"
@@ -497,7 +520,7 @@ function AppShell() {
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  Plan Cut &amp; Target WIP (Mode Lihat)
+                  {L('Plan Cut & Target WIP (Mode Lihat)', 'Plan Cut & WIP Target (View Only)')}
                 </button>
               </div>
 
@@ -610,8 +633,10 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppShell />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

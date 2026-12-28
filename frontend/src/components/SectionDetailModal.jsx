@@ -27,7 +27,8 @@ import {
 } from 'recharts';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { formatDateID, formatNumberID, formatPercentID } from '../utils/formatters';
+import { formatDateLang, useLanguage } from '../context/LanguageContext';
+import { formatNumberID, formatPercentID } from '../utils/formatters';
 import { getSectionIcon } from './DashboardView';
 import EditProductionLogModal from './EditProductionLogModal';
 
@@ -41,6 +42,7 @@ export default function SectionDetailModal({
   onDataMutated,
 }) {
   const { user, canManageSection } = useAuth();
+  const { lang, L } = useLanguage();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [pendingStatusFilter, setPendingStatusFilter] = useState('all'); // 'all' | 'belum' | 'running' | 'done'
@@ -211,7 +213,7 @@ export default function SectionDetailModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl">
-                  Detail Section: {sectionCard.name}
+                  {L('Detail Section:', 'Section Details:')} {sectionCard.name}
                 </h2>
                 <span
                   className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
@@ -220,11 +222,11 @@ export default function SectionDetailModal({
                     color: sectionCard.color,
                   }}
                 >
-                  Satuan: {sectionCard.unit}
+                  {L('Satuan:', 'Unit:')} {sectionCard.unit}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                {sectionCard.subtitle} • <strong>{formatDateID(selectedDate)}</strong>
+                {sectionCard.subtitle} • <strong>{formatDateLang(selectedDate, lang)}</strong>
               </p>
             </div>
           </div>
@@ -244,7 +246,9 @@ export default function SectionDetailModal({
           {/* 4 KPI Summary Cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-              <p className="text-[11px] font-semibold text-slate-500">Hasil Aktual</p>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {L('Hasil Aktual', 'Actual Output')}
+              </p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
                 {formatNumberID(sectionCard.actual)}{' '}
                 <span className="text-xs font-semibold text-slate-500">{sectionCard.unit}</span>
@@ -259,13 +263,13 @@ export default function SectionDetailModal({
                 ) : (
                   <ArrowDownRight className="h-3.5 w-3.5" />
                 )}
-                {formatPercentID(sectionCard.delta_pct, true)} dari target
+                {formatPercentID(sectionCard.delta_pct, true)} {L('dari target', 'vs target')}
               </p>
             </div>
 
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                <span>Target Harian</span>
+                <span>{L('Target Harian', 'Daily Target')}</span>
                 <Target className="h-3.5 w-3.5 text-slate-400" />
               </div>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
@@ -273,7 +277,7 @@ export default function SectionDetailModal({
                 <span className="text-xs font-semibold text-slate-500">{sectionCard.unit}</span>
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                Selisih:{' '}
+                {L('Selisih:', 'Variance:')}{' '}
                 <strong className={isPositive ? 'text-emerald-700' : 'text-rose-600'}>
                   {sectionCard.actual - sectionCard.target >= 0 ? '+' : ''}
                   {formatNumberID(sectionCard.actual - sectionCard.target)} {sectionCard.unit}
@@ -282,7 +286,9 @@ export default function SectionDetailModal({
             </div>
 
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-              <p className="text-[11px] font-semibold text-slate-500">Pencapaian</p>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {L('Pencapaian', 'Achievement')}
+              </p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
                 {formatPercentID(sectionCard.achievement_pct)}
               </p>

@@ -8,28 +8,29 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatDateID } from '../utils/formatters';
+import { formatDateLang, useLanguage } from '../context/LanguageContext';
 
-function AttendanceTooltip({ active, payload }) {
+function AttendanceTooltip({ active, payload, lang, L }) {
   if (!active || !payload?.length) return null;
   const pt = payload[0]?.payload;
   if (!pt || !pt.has_data) return null;
 
   const b = pt.breakdown || {};
   const absenceCodes = [
-    { code: 'S', label: 'Sakit', cls: 'bg-amber-100 text-amber-800' },
-    { code: 'CT', label: 'Cuti', cls: 'bg-blue-100 text-blue-800' },
+    { code: 'S', label: L('Sakit', 'Sick'), cls: 'bg-amber-100 text-amber-800' },
+    { code: 'CT', label: L('Cuti', 'Leave'), cls: 'bg-blue-100 text-blue-800' },
     { code: 'P', label: 'Permition', cls: 'bg-indigo-100 text-indigo-800' },
-    { code: 'DR', label: 'Klinik/RS', cls: 'bg-orange-100 text-orange-800' },
-    { code: 'H2', label: 'Melahirkan', cls: 'bg-pink-100 text-pink-800' },
-    { code: 'A', label: 'Alfa', cls: 'bg-rose-100 text-rose-800' },
-    { code: 'SL', label: 'Sakit Lama', cls: 'bg-purple-100 text-purple-800' },
+    { code: 'DR', label: L('Klinik/RS', 'Clinic/Hospital'), cls: 'bg-orange-100 text-orange-800' },
+    { code: 'H2', label: L('Melahirkan', 'Maternity'), cls: 'bg-pink-100 text-pink-800' },
+    { code: 'A', label: L('Alfa', 'AWOL'), cls: 'bg-rose-100 text-rose-800' },
+    { code: 'SL', label: L('Sakit Lama', 'Long-Term Sick'), cls: 'bg-purple-100 text-purple-800' },
   ].filter((c) => Number(b[c.code] || 0) > 0);
+  const unitLbl = L('Org', 'Pax');
 
   return (
     <div className="min-w-[230px] rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg dark:border-slate-700 dark:bg-[#0f172a]">
       <p className="mb-2 border-b border-slate-100 pb-1.5 font-bold text-slate-800 dark:border-slate-700 dark:text-slate-100">
-        {pt.day_name}, {formatDateID(pt.date)}
+        {formatDateLang(pt.date, lang)}
       </p>
 
       <div className="space-y-1.5">
@@ -39,27 +40,27 @@ function AttendanceTooltip({ active, payload }) {
             Present / Total MP
           </span>
           <span className="font-bold text-emerald-600 dark:text-emerald-400">
-            {pt.present} / {pt.total_mp} Org ({pt.present_pct ?? 0}%)
+            {pt.present} / {pt.total_mp} {unitLbl} ({pt.present_pct ?? 0}%)
           </span>
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-            Total Absensi
+            {L('Total Absensi', 'Total Absent')}
           </span>
           <span className="font-bold text-rose-600 dark:text-rose-400">
-            {pt.total_absent} Org ({pt.total_absent_pct ?? 0}%)
+            {pt.total_absent} {unitLbl} ({pt.total_absent_pct ?? 0}%)
           </span>
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
             <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-            Absen − (H2 + SL)
+            {L('Absen − (H2 + SL)', 'Absent − (H2 + SL)')}
           </span>
           <span className="font-bold text-amber-600 dark:text-amber-400">
-            {pt.controlled_absent} Org ({pt.controlled_absent_pct ?? 0}%)
+            {pt.controlled_absent} {unitLbl} ({pt.controlled_absent_pct ?? 0}%)
           </span>
         </div>
       </div>
@@ -91,6 +92,7 @@ export default function AttendanceChartCard({
   tvMode = false,
   heightClass = 'h-60 sm:h-72',
 }) {
+  const { lang, L } = useLanguage();
   const series = analytics?.series || [];
   const totalMp = Number(analytics?.total_mp || 0);
   const recordedDays = Number(analytics?.kpi?.recorded_days || 0);
@@ -110,7 +112,7 @@ export default function AttendanceChartCard({
   if (loading) {
     return (
       <div className={`flex w-full items-center justify-center text-xs text-slate-400 ${heightClass}`}>
-        Memuat grafik absensi...
+        {L('Memuat grafik absensi...', 'Loading attendance chart...')}
       </div>
     );
   }
@@ -121,10 +123,13 @@ export default function AttendanceChartCard({
         className={`flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center ${heightClass}`}
       >
         <p className="text-xs font-bold text-slate-600">
-          Belum ada data absensi bulan ini
+          {L('Belum ada data absensi bulan ini', 'No attendance records this month yet')}
         </p>
         <p className="mt-1 text-[11px] text-slate-400">
-          Total MP aktif: <strong>{totalMp} org</strong>
+          {L('Total MP aktif:', 'Active MP:')}{' '}
+          <strong>
+            {totalMp} {L('org', 'pax')}
+          </strong>
         </p>
       </div>
     );
@@ -162,7 +167,7 @@ export default function AttendanceChartCard({
               tickLine={false}
               width={36}
             />
-            <Tooltip content={<AttendanceTooltip />} />
+            <Tooltip content={<AttendanceTooltip lang={lang} L={L} />} />
 
             {!isPct && totalMp > 0 && (
               <ReferenceLine
@@ -226,20 +231,22 @@ export default function AttendanceChartCard({
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
           <span>
-            Present / Total MP <span className="text-[10px] text-slate-400">(Sumbu Kiri)</span>
+            Present / Total MP{' '}
+            <span className="text-[10px] text-slate-400">({L('Sumbu Kiri', 'Left Axis')})</span>
           </span>
         </div>
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
           <span>
-            Total Absensi <span className="text-[10px] text-slate-400">(Sumbu Kanan)</span>
+            {L('Total Absensi', 'Total Absent')}{' '}
+            <span className="text-[10px] text-slate-400">({L('Sumbu Kanan', 'Right Axis')})</span>
           </span>
         </div>
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
           <span>
-            Total Absen − (H2 + SL){' '}
-            <span className="text-[10px] text-slate-400">(Sumbu Kanan)</span>
+            {L('Total Absen − (H2 + SL)', 'Total Absent − (H2 + SL)')}{' '}
+            <span className="text-[10px] text-slate-400">({L('Sumbu Kanan', 'Right Axis')})</span>
           </span>
         </div>
       </div>

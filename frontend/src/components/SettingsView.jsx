@@ -9,6 +9,7 @@ import {
   Clock,
   Database,
   Download,
+  Globe,
   IdCard,
   KeyRound,
   Layers,
@@ -28,14 +29,15 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { formatNumberID } from '../utils/formatters';
 import LoginAccessPanel from './LoginAccessPanel';
 
-function formatTimestampID(iso) {
+function formatTimestampID(iso, lang = 'id') {
   if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'id-ID', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -55,7 +57,8 @@ export default function SettingsView({
   onDataMutated,
 }) {
   const { user, isAdmin, isManager } = useAuth();
-  const [subTab, setSubTab] = useState('users'); // 'users' | 'sections_shifts' | 'activity'
+  const { lang, setLang, L } = useLanguage();
+  const [subTab, setSubTab] = useState('users'); // 'users' | 'sections_shifts' | 'activity' | 'display'
   const [nonAdminTab, setNonAdminTab] = useState('profile'); // 'profile' | 'display' | 'activity'
   const [users, setUsers] = useState([]);
   const [allSections, setAllSections] = useState([]);
@@ -255,11 +258,11 @@ export default function SettingsView({
   };
 
   const eventTypeBadge = (type) => {
-    if (type === 'production') return { label: 'Input Section', cls: 'bg-blue-50 text-blue-700' };
-    if (type === 'upload') return { label: 'Upload File', cls: 'bg-emerald-50 text-emerald-700' };
+    if (type === 'production') return { label: L('Input Section', 'Section Input'), cls: 'bg-blue-50 text-blue-700' };
+    if (type === 'upload') return { label: L('Upload File', 'File Upload'), cls: 'bg-emerald-50 text-emerald-700' };
     if (type === 'plancut') return { label: 'Plan Cut', cls: 'bg-indigo-50 text-indigo-700' };
-    if (type === 'wip') return { label: 'Target WIP', cls: 'bg-amber-50 text-amber-800' };
-    if (type === 'attendance') return { label: 'Absensi', cls: 'bg-teal-50 text-teal-700' };
+    if (type === 'wip') return { label: L('Target WIP', 'WIP Target'), cls: 'bg-amber-50 text-amber-800' };
+    if (type === 'attendance') return { label: L('Absensi', 'Attendance'), cls: 'bg-teal-50 text-teal-700' };
     return { label: type, cls: 'bg-slate-100 text-slate-600' };
   };
 
@@ -291,10 +294,137 @@ export default function SettingsView({
     return 'Pengaturan Sistem';
   };
 
+  const renderDisplayAndLanguageCard = () => (
+    <div className="max-w-xl">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <Monitor className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">
+              {L('Tampilan & Bahasa', 'Display & Language')}
+            </h3>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-5">
+          {/* Language Switcher */}
+          <div>
+            <label className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              <Globe className="h-3.5 w-3.5 text-emerald-600" />
+              {L('Bahasa / Language', 'Language / Bahasa')}
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLang('id')}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  lang === 'id'
+                    ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-700">
+                  ID
+                </span>
+                <span>Bahasa Indonesia</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  lang === 'en'
+                    ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-700">
+                  EN
+                </span>
+                <span>English</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Theme Switcher */}
+          <div>
+            <label className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              {darkMode ? (
+                <Moon className="h-3.5 w-3.5 text-indigo-500" />
+              ) : (
+                <Sun className="h-3.5 w-3.5 text-amber-500" />
+              )}
+              {L('Tema', 'Theme')}
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeDarkMode?.(false)}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  !darkMode
+                    ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Sun className="h-4 w-4 text-amber-500" />
+                <span>{L('Mode Terang', 'Light Mode')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeDarkMode?.(true)}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  darkMode
+                    ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Moon className="h-4 w-4 text-indigo-500" />
+                <span>{L('Mode Malam', 'Dark Mode')}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Font Size Switcher */}
+          <div>
+            <label className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              <Type className="h-3.5 w-3.5 text-blue-600" />
+              {L('Ukuran Teks', 'Text Size')}
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'small', label: L('Kecil', 'Small'), sub: '88%', sizeCls: 'text-[11px]' },
+                { id: 'normal', label: 'Normal', sub: '100%', sizeCls: 'text-xs' },
+                { id: 'large', label: L('Besar', 'Large'), sub: '112%', sizeCls: 'text-sm' },
+              ].map((opt) => {
+                const active = textSize === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeTextSize?.(opt.id)}
+                    className={`flex flex-col items-center justify-center rounded-xl border px-2.5 py-2.5 transition ${
+                      active
+                        ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className={`${opt.sizeCls} font-bold`}>{opt.label}</span>
+                    <span className="mt-0.5 text-[10px] opacity-75">{opt.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   if (!isAdmin) {
     const infoItems = [
       {
-        label: 'Nama Lengkap',
+        label: L('Nama Lengkap', 'Full Name'),
         value: user.name || '-',
         icon: UserIcon,
         iconBg: 'bg-blue-50 text-blue-600',
@@ -306,13 +436,13 @@ export default function SettingsView({
         iconBg: 'bg-indigo-50 text-indigo-600',
       },
       {
-        label: 'Section / Wewenang',
+        label: L('Section / Wewenang', 'Section / Access'),
         value: roleAuthorityLabel(user),
         icon: Briefcase,
         iconBg: 'bg-emerald-50 text-emerald-600',
       },
       {
-        label: 'Kode Karyawan',
+        label: L('Kode Karyawan', 'Employee Code'),
         value: user.employee_code || '-',
         icon: IdCard,
         iconBg: 'bg-amber-50 text-amber-600',
@@ -321,12 +451,12 @@ export default function SettingsView({
 
     return (
       <div className="space-y-5">
-        {/* Non-Admin Settings Navigation Tabs: Profil | Tampilan (+ Log Aktivitas for Manager) */}
+        {/* Non-Admin Settings Navigation Tabs: Profil | Tampilan & Bahasa (+ Log Aktivitas for Manager) */}
         <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs">
           {[
-            { id: 'profile', label: 'Profil', icon: UserIcon },
-            { id: 'display', label: 'Preferensi Tampilan', icon: Monitor },
-            ...(isManager ? [{ id: 'activity', label: 'Log Aktivitas', icon: Activity }] : []),
+            { id: 'profile', label: L('Profil', 'Profile'), icon: UserIcon },
+            { id: 'display', label: L('Tampilan & Bahasa', 'Display & Language'), icon: Monitor },
+            ...(isManager ? [{ id: 'activity', label: L('Log Aktivitas', 'Activity Log'), icon: Activity }] : []),
           ].map((tab) => {
             const Icon = tab.icon;
             const active = nonAdminTab === tab.id;
@@ -400,92 +530,7 @@ export default function SettingsView({
           </div>
         )}
 
-        {nonAdminTab === 'display' && (
-          <div className="max-w-xl">
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
-            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                <Monitor className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Preferensi Tampilan</h3>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-5">
-              {/* Theme Switcher */}
-              <div>
-                <label className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  {darkMode ? (
-                    <Moon className="h-3.5 w-3.5 text-indigo-500" />
-                  ) : (
-                    <Sun className="h-3.5 w-3.5 text-amber-500" />
-                  )}
-                  Tema
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onChangeDarkMode?.(false)}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                      !darkMode
-                        ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Sun className="h-4 w-4 text-amber-500" />
-                    <span>Mode Terang</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeDarkMode?.(true)}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                      darkMode
-                        ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Moon className="h-4 w-4 text-indigo-500" />
-                    <span>Mode Malam</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Font Size Switcher */}
-              <div>
-                <label className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  <Type className="h-3.5 w-3.5 text-blue-600" />
-                  Ukuran Teks
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'small', label: 'Kecil', sub: '88%', sizeCls: 'text-[11px]' },
-                    { id: 'normal', label: 'Normal', sub: '100%', sizeCls: 'text-xs' },
-                    { id: 'large', label: 'Besar', sub: '112%', sizeCls: 'text-sm' },
-                  ].map((opt) => {
-                    const active = textSize === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => onChangeTextSize?.(opt.id)}
-                        className={`flex flex-col items-center justify-center rounded-xl border px-2.5 py-2.5 transition ${
-                          active
-                            ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-xs'
-                            : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        <span className={`${opt.sizeCls} font-bold`}>{opt.label}</span>
-                        <span className="mt-0.5 text-[10px] opacity-75">{opt.sub}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
-        )}
+        {nonAdminTab === 'display' && renderDisplayAndLanguageCard()}
 
         {isManager && nonAdminTab === 'activity' && (
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
@@ -493,10 +538,13 @@ export default function SettingsView({
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                   <Activity className="h-4 w-4 text-blue-600" />
-                  Log Aktivitas (Mode Lihat)
+                  {L('Log Aktivitas (Mode Lihat)', 'Activity Log (View Only)')}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Riwayat produksi, upload, Plan Cut, WIP &amp; Absensi.
+                  {L(
+                    'Riwayat produksi, upload, Plan Cut, WIP & Absensi.',
+                    'Production, upload, Plan Cut, WIP & Attendance history.'
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -522,12 +570,12 @@ export default function SettingsView({
                   </button>
                 )}
                 {[
-                  { id: 'all', label: 'Semua' },
-                  { id: 'production', label: 'Produksi' },
+                  { id: 'all', label: L('Semua', 'All') },
+                  { id: 'production', label: L('Produksi', 'Production') },
                   { id: 'upload', label: 'Upload' },
                   { id: 'plancut', label: 'Plan Cut' },
                   { id: 'wip', label: 'WIP' },
-                  { id: 'attendance', label: 'Absensi' },
+                  { id: 'attendance', label: L('Absensi', 'Attendance') },
                 ].map((f) => (
                   <button
                     key={f.id}
@@ -618,9 +666,10 @@ export default function SettingsView({
       {/* Admin Sub-Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'users', label: 'Akun, Role & Sandi', icon: Users },
-          { id: 'sections_shifts', label: 'Kelola Section', icon: Layers },
-          { id: 'activity', label: 'Log Aktivitas & Backup', icon: Activity },
+          { id: 'users', label: L('Akun, Role & Sandi', 'Accounts, Roles & PIN'), icon: Users },
+          { id: 'sections_shifts', label: L('Kelola Section', 'Manage Sections'), icon: Layers },
+          { id: 'activity', label: L('Log Aktivitas & Backup', 'Activity Log & Backup'), icon: Activity },
+          { id: 'display', label: L('Tampilan & Bahasa', 'Display & Language'), icon: Monitor },
         ].map((tab) => {
           const Icon = tab.icon;
           return (
@@ -659,6 +708,9 @@ export default function SettingsView({
         </div>
       )}
 
+      {/* TAB 4 (Admin): TAMPILAN & BAHASA */}
+      {subTab === 'display' && renderDisplayAndLanguageCard()}
+
       {/* TAB 1: AKUN, ROLE & SANDI */}
       {subTab === 'users' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -666,7 +718,9 @@ export default function SettingsView({
             onSubmit={handleCreateUser}
             className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-4"
           >
-            <h3 className="text-sm font-bold text-slate-900">Tambah Akun Baru</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              {L('Tambah Akun Baru', 'Create New Account')}
+            </h3>
             <input
               required
               placeholder="Nama Lengkap"
@@ -735,7 +789,9 @@ export default function SettingsView({
           </form>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-8">
-            <h3 className="mb-3 text-sm font-bold text-slate-900">Daftar Akun Terdaftar</h3>
+            <h3 className="mb-3 text-sm font-bold text-slate-900">
+              {L('Daftar Akun Terdaftar', 'Registered Accounts')}
+            </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-100 text-slate-400">
@@ -833,7 +889,7 @@ export default function SettingsView({
           <div className="mb-4">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Layers className="h-4 w-4 text-blue-600" />
-              Visibilitas Section di Dashboard
+              {L('Visibilitas Section di Dashboard', 'Dashboard Section Visibility')}
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
               Aktifkan atau sembunyikan section (misal kartu <strong>Sewing</strong>) tanpa mengubah kode. Perubahan langsung diterapkan di Dashboard dan menu Input &amp; Upload.
@@ -893,10 +949,13 @@ export default function SettingsView({
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                   <Database className="h-4 w-4 text-emerald-600" />
-                  Statistik &amp; Backup Data
+                  {L('Statistik & Backup Data', 'Data Statistics & Backup')}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Arsip lengkap JSON: Produksi, Plan Cut, Target WIP, Absensi &amp; Operator.
+                  {L(
+                    'Arsip lengkap JSON: Produksi, Plan Cut, Target WIP, Absensi & Operator.',
+                    'Full JSON archive: Production, Plan Cut, WIP Targets, Attendance & Operators.'
+                  )}
                 </p>
               </div>
               <button
@@ -906,20 +965,22 @@ export default function SettingsView({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
               >
                 <Download className="h-3.5 w-3.5" />
-                {downloadingBackup ? 'Menyiapkan Backup...' : 'Download Backup (.json)'}
+                {downloadingBackup
+                  ? L('Menyiapkan Backup...', 'Preparing Backup...')
+                  : L('Download Backup (.json)', 'Download Backup (.json)')}
               </button>
             </div>
 
             {activityData.stats && (
               <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
                 {[
-                  { label: 'Produksi', value: activityData.stats.total_logs },
+                  { label: L('Produksi', 'Production'), value: activityData.stats.total_logs },
                   { label: 'Upload', value: activityData.stats.total_batches },
                   { label: 'Plan Cut', value: activityData.stats.total_plans },
-                  { label: 'Target WIP', value: activityData.stats.total_targets },
-                  { label: 'Operator', value: activityData.stats.total_operators },
-                  { label: 'Cat. Absensi', value: activityData.stats.total_attendances },
-                  { label: 'Total Akun', value: activityData.stats.total_users },
+                  { label: L('Target WIP', 'WIP Targets'), value: activityData.stats.total_targets },
+                  { label: L('Operator', 'Operators'), value: activityData.stats.total_operators },
+                  { label: L('Cat. Absensi', 'Attendance'), value: activityData.stats.total_attendances },
+                  { label: L('Total Akun', 'Accounts'), value: activityData.stats.total_users },
                 ].map((st) => (
                   <div
                     key={st.label}
@@ -939,9 +1000,14 @@ export default function SettingsView({
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Log Aktivitas Terbaru</h3>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {L('Log Aktivitas Terbaru', 'Recent Activity Log')}
+                </h3>
                 <p className="text-xs text-slate-500">
-                  Riwayat produksi, upload, Plan Cut, Target WIP &amp; Absensi.
+                  {L(
+                    'Riwayat produksi, upload, Plan Cut, Target WIP & Absensi.',
+                    'Production, upload, Plan Cut, WIP Targets & Attendance history.'
+                  )}
                 </p>
               </div>
 
@@ -974,12 +1040,12 @@ export default function SettingsView({
                 </div>
 
                 {[
-                  { id: 'all', label: 'Semua' },
-                  { id: 'production', label: 'Input Section' },
-                  { id: 'upload', label: 'Upload File' },
+                  { id: 'all', label: L('Semua', 'All') },
+                  { id: 'production', label: L('Input Section', 'Section Input') },
+                  { id: 'upload', label: L('Upload File', 'File Upload') },
                   { id: 'plancut', label: 'Plan Cut' },
-                  { id: 'wip', label: 'Target WIP' },
-                  { id: 'attendance', label: 'Absensi' },
+                  { id: 'wip', label: L('Target WIP', 'WIP Target') },
+                  { id: 'attendance', label: L('Absensi', 'Attendance') },
                 ].map((f) => (
                   <button
                     key={f.id}
@@ -1038,7 +1104,7 @@ export default function SettingsView({
                       return (
                         <tr key={ev.id} className="hover:bg-slate-50/70">
                           <td className="px-4 py-2.5 text-[11px] whitespace-nowrap text-slate-500">
-                            {formatTimestampID(ev.timestamp)}
+                            {formatTimestampID(ev.timestamp, lang)}
                           </td>
                           <td className="px-4 py-2.5 whitespace-nowrap">
                             <span

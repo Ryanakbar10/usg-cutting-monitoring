@@ -27,7 +27,8 @@ import {
   YAxis,
 } from 'recharts';
 import api from '../api/client';
-import { formatDateID, formatNumberID, formatPercentID } from '../utils/formatters';
+import { formatDateLang, useLanguage } from '../context/LanguageContext';
+import { formatNumberID, formatPercentID } from '../utils/formatters';
 import AttendanceChartCard from './AttendanceChartCard';
 
 export function getSectionIcon(code) {
@@ -71,6 +72,7 @@ export default function DashboardView({
   onGoToAttendance,
   tvMode = false,
 }) {
+  const { lang, L } = useLanguage();
   const [chartMode, setChartMode] = useState('production'); // 'production' | 'attendance'
   const [attScope, setAttScope] = useState('all'); // 'all' | 'direct' | 'indirect'
   const [attUnit, setAttUnit] = useState('count'); // 'count' | 'percent'
@@ -133,7 +135,7 @@ export default function DashboardView({
             <div
               key={card.id}
               onClick={() => onSelectSectionDetail?.(card)}
-              title={`Klik untuk melihat detail produksi ${card.name}`}
+              title={L(`Klik untuk melihat detail produksi ${card.name}`, `Click to view ${card.name} production details`)}
               className={`group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md ${
                 tvMode ? 'p-3 pl-4' : 'p-4 pl-5'
               }`}
@@ -191,11 +193,15 @@ export default function DashboardView({
                     ) : (
                       <ArrowDownRight className="h-3.5 w-3.5" />
                     )}
-                    <span>{formatPercentID(card.delta_pct, true)} dari target</span>
+                    <span>
+                      {formatPercentID(card.delta_pct, true)} {L('dari target', 'vs target')}
+                    </span>
                   </div>
                 ) : (
                   <span className={`font-medium text-slate-400 ${tvMode ? 'text-[11px]' : 'text-xs'}`}>
-                    {card.actual > 0 ? 'Target belum diatur' : 'Belum ada data'}
+                    {card.actual > 0
+                      ? L('Target belum diatur', 'Target not set')
+                      : L('Belum ada data', 'No data yet')}
                   </span>
                 )}
 
@@ -260,7 +266,7 @@ export default function DashboardView({
                   }`}
                 >
                   <BarChart2 className="h-3.5 w-3.5" />
-                  Produksi
+                  {L('Produksi', 'Production')}
                 </button>
                 <button
                   type="button"
@@ -274,15 +280,15 @@ export default function DashboardView({
                   }`}
                 >
                   <Users className="h-3.5 w-3.5" />
-                  Absensi
+                  {L('Absensi', 'Attendance')}
                 </button>
               </div>
 
               {!tvMode && (
                 <h3 className="hidden text-sm font-bold text-slate-800 sm:block">
                   {chartMode === 'production'
-                    ? 'Perkembangan Produksi'
-                    : 'Grafik Absensi (Tgl 1–31)'}
+                    ? L('Perkembangan Produksi', 'Production Trend')
+                    : L('Grafik Absensi (Tgl 1–31)', 'Attendance Chart (Day 1–31)')}
                 </h3>
               )}
             </div>
@@ -290,9 +296,9 @@ export default function DashboardView({
             {chartMode === 'production' ? (
               <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
                 {[
-                  { key: 'today', label: 'Hari Ini' },
-                  { key: '7d', label: '7 Hari' },
-                  { key: '30d', label: '30 Hari' },
+                  { key: 'today', label: L('Hari Ini', 'Today') },
+                  { key: '7d', label: L('7 Hari', '7 Days') },
+                  { key: '30d', label: L('30 Hari', '30 Days') },
                 ].map((btn) => (
                   <button
                     key={btn.key}
@@ -314,7 +320,7 @@ export default function DashboardView({
               <div className="flex flex-wrap items-center gap-1.5">
                 <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
                   {[
-                    { key: 'all', label: 'Semua' },
+                    { key: 'all', label: L('Semua', 'All') },
                     { key: 'direct', label: 'Direct' },
                     { key: 'indirect', label: 'Indirect' },
                   ].map((sc) => (
@@ -337,7 +343,7 @@ export default function DashboardView({
 
                 <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
                   {[
-                    { key: 'count', label: 'Org' },
+                    { key: 'count', label: L('Org', 'Pax') },
                     { key: 'percent', label: '%' },
                   ].map((u) => (
                     <button
@@ -456,7 +462,9 @@ export default function DashboardView({
                 <Users className={tvMode ? 'h-4 w-4 text-emerald-600' : 'h-5 w-5 text-emerald-600'} />
               )}
               <h3 className={`font-bold text-slate-900 ${tvMode ? 'text-sm' : 'text-base'}`}>
-                {chartMode === 'production' ? 'Ringkasan Produksi' : 'Ringkasan Kehadiran'}
+                {chartMode === 'production'
+                  ? L('Ringkasan Produksi', 'Production Summary')
+                  : L('Ringkasan Kehadiran', 'Attendance Summary')}
               </h3>
             </div>
 
@@ -466,7 +474,7 @@ export default function DashboardView({
                 onClick={onGoToAttendance}
                 className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100"
               >
-                Buka Absensi →
+                {L('Buka Absensi →', 'Open Attendance →')}
               </button>
             )}
           </div>
@@ -482,10 +490,14 @@ export default function DashboardView({
               <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[330px] text-xs'}`}>
                 <thead>
                   <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
-                    <th className={tvMode ? 'pb-1.5' : 'pb-2.5'}>Proses</th>
-                    <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} text-right`}>Jumlah Aktual</th>
+                    <th className={tvMode ? 'pb-1.5' : 'pb-2.5'}>{L('Proses', 'Process')}</th>
+                    <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} text-right`}>
+                      {L('Jumlah Aktual', 'Actual Qty')}
+                    </th>
                     <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} text-right`}>Target</th>
-                    <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} pl-2 text-right`}>Pencapaian</th>
+                    <th className={`${tvMode ? 'pb-1.5' : 'pb-2.5'} pl-2 text-right`}>
+                      {L('Pencapaian', 'Achievement')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/80">
@@ -545,15 +557,21 @@ export default function DashboardView({
             ) : (
               <div>
                 <p className="mb-2 text-[11px] text-slate-500">
-                  <strong>{formatDateID(selectedDate || data?.date)}</strong>
+                  <strong>{formatDateLang(selectedDate || data?.date, lang)}</strong>
                 </p>
                 <table className={`w-full text-left ${tvMode ? 'text-[11px]' : 'min-w-[320px] text-xs'}`}>
                   <thead>
                     <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
-                      <th className={tvMode ? 'pb-1.5' : 'pb-2'}>Tim / Section</th>
-                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} text-right`}>Hadir / MP</th>
-                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} text-right`}>Absen</th>
-                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} pl-2 text-right`}>% Hadir</th>
+                      <th className={tvMode ? 'pb-1.5' : 'pb-2'}>{L('Tim / Section', 'Team / Section')}</th>
+                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} text-right`}>
+                        {L('Hadir / MP', 'Present / MP')}
+                      </th>
+                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} text-right`}>
+                        {L('Absen', 'Absent')}
+                      </th>
+                      <th className={`${tvMode ? 'pb-1.5' : 'pb-2'} pl-2 text-right`}>
+                        {L('% Hadir', '% Present')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100/80">

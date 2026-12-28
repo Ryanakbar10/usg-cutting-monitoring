@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 
 export default function Sidebar({
@@ -27,6 +28,7 @@ export default function Sidebar({
   onCloseMobile,
 }) {
   const { user, logout } = useAuth();
+  const { L } = useLanguage();
   const { isInstalled, installing, platform, triggerInstall } = usePwaInstall();
   const [guideOpen, setGuideOpen] = useState(false);
 
@@ -34,18 +36,20 @@ export default function Sidebar({
     user?.role === 'leader' || user?.role === 'ppic' || user?.role === 'manager';
 
   const productionItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
-    ...(canSeeUploadMenu ? [{ id: 'upload', label: 'Input & Upload', icon: UploadCloud }] : []),
-    { id: 'reports', label: 'Laporan', icon: BarChart3 },
+    { id: 'dashboard', label: L('Dashboard', 'Dashboard'), icon: LayoutGrid },
+    ...(canSeeUploadMenu
+      ? [{ id: 'upload', label: L('Input & Upload', 'Input & Upload'), icon: UploadCloud }]
+      : []),
+    { id: 'reports', label: L('Laporan', 'Reports'), icon: BarChart3 },
   ];
 
   const attendanceItems = [
-    { id: 'attendance', label: 'Absensi', icon: UserCheck },
-    { id: 'attendance_recap', label: 'Rekap Bulanan', icon: CalendarRange },
+    { id: 'attendance', label: L('Absensi', 'Attendance'), icon: UserCheck },
+    { id: 'attendance_recap', label: L('Rekap Bulanan', 'Monthly Recap'), icon: CalendarRange },
   ];
 
   const systemItems = [
-    { id: 'settings', label: 'Pengaturan', icon: Settings },
+    { id: 'settings', label: L('Pengaturan', 'Settings'), icon: Settings },
   ];
 
   const handleSelect = (id) => {
@@ -115,7 +119,7 @@ export default function Sidebar({
           {/* Group 1: PRODUKSI */}
           <div>
             <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
-              Produksi
+              {L('Produksi', 'Production')}
             </p>
             <div className="space-y-1">{productionItems.map(renderNavButton)}</div>
           </div>
@@ -123,7 +127,7 @@ export default function Sidebar({
           {/* Group 2: KEHADIRAN */}
           <div>
             <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
-              Kehadiran
+              {L('Kehadiran', 'Attendance')}
             </p>
             <div className="space-y-1">{attendanceItems.map(renderNavButton)}</div>
           </div>
@@ -131,7 +135,7 @@ export default function Sidebar({
           {/* Group 3: SISTEM */}
           <div>
             <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
-              Sistem
+              {L('Sistem', 'System')}
             </p>
             <div className="space-y-1.5">
               {/* Revisi #4: Pengaturan ONLY shown when logged in; show Login button when logged out */}
@@ -147,7 +151,7 @@ export default function Sidebar({
                   className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-300 transition-all hover:bg-blue-500/20 hover:text-white"
                 >
                   <LogIn className="h-4 w-4 shrink-0 text-blue-300" />
-                  <span>Masuk / Login</span>
+                  <span>{L('Masuk / Login', 'Sign In')}</span>
                 </button>
               )}
 
@@ -157,13 +161,16 @@ export default function Sidebar({
                   type="button"
                   disabled={installing}
                   onClick={handleInstallClick}
-                  title="Pasang pintasan USG Cutting di layar utama HP / PC"
+                  title={L(
+                    'Pasang pintasan USG Cutting di layar utama HP / PC',
+                    'Install USG Cutting shortcut to your home screen'
+                  )}
                   className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-3.5 py-2.5 text-left text-xs font-semibold text-emerald-200 transition-all hover:border-emerald-400/45 hover:bg-emerald-500/22 hover:text-white disabled:opacity-60"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <PlusCircle className="h-4 w-4 shrink-0 text-emerald-400" />
                     <span className="truncate">
-                      {installing ? 'Memasang...' : 'Pasang Aplikasi'}
+                      {installing ? L('Memasang...', 'Installing...') : L('Pasang Aplikasi', 'Install App')}
                     </span>
                   </span>
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
@@ -181,7 +188,7 @@ export default function Sidebar({
                   className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-300 transition-all hover:bg-rose-500/15 hover:text-rose-200"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
-                  <span>Keluar</span>
+                  <span>{L('Keluar', 'Sign Out')}</span>
                 </button>
               )}
             </div>
@@ -197,14 +204,17 @@ export default function Sidebar({
             </div>
             <p className="mt-1 text-[11px] text-slate-400">
               {user.role === 'admin'
-                ? 'Admin Sistem (Pengaturan)'
+                ? L('Admin Sistem (Pengaturan)', 'System Admin (Settings)')
                 : user.role === 'manager'
-                  ? 'Manager (Akses Lihat Semua)'
+                  ? L('Manager (Akses Lihat Semua)', 'Manager (View-Only All)')
                   : user.role === 'ppic'
-                    ? 'Petugas WIP & Plan Cut'
+                    ? L('Petugas WIP & Plan Cut', 'WIP & Plan Cut Officer')
                     : user.role === 'leader'
-                      ? 'Petugas Input Cutting (Semua Section)'
-                      : `Leader Absensi (${user.section?.name || 'Section'})`}
+                      ? L('Petugas Input Cutting (Semua Section)', 'Cutting Input Officer (All Sections)')
+                      : L(
+                          `Leader Absensi (${user.section?.name || 'Section'})`,
+                          `Attendance Leader (${user.section?.name || 'Section'})`
+                        )}
             </p>
           </div>
         )}

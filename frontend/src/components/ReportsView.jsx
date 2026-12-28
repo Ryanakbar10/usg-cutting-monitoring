@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { formatDateID, formatNumberID, getTodayISO } from '../utils/formatters';
 import { generateRunInCuttingPDF } from '../utils/generateRunInCuttingPDF';
 import { exportStyledProductionExcel } from '../utils/generateStyledExcel';
@@ -60,6 +61,7 @@ export default function ReportsView({
   onDataMutated,
 }) {
   const { canManageSection } = useAuth();
+  const { L } = useLanguage();
   const unitName = 'Cutting Dress 2';
   const [viewMode, setViewMode] = useState('summary'); // 'summary' | 'logs'
   const [activePreset, setActivePreset] = useState('today');
@@ -290,7 +292,7 @@ export default function ReportsView({
             }`}
           >
             <TableIcon className="h-3.5 w-3.5" />
-            Log Detail Transaksi
+            {L('Log Detail Transaksi', 'Detailed Transaction Log')}
           </button>
         </div>
 
@@ -312,7 +314,7 @@ export default function ReportsView({
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
           >
             <FileText className="h-3.5 w-3.5" />
-            {exportingPdf ? 'Membuat PDF...' : 'Download PDF'}
+            {exportingPdf ? L('Membuat PDF...', 'Generating PDF...') : 'Download PDF'}
           </button>
 
           <button
@@ -322,7 +324,7 @@ export default function ReportsView({
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold whitespace-nowrap text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
-            {exportingExcel ? 'Menyiapkan Excel...' : 'Download Excel'}
+            {exportingExcel ? L('Menyiapkan Excel...', 'Preparing Excel...') : 'Download Excel'}
           </button>
         </div>
       </div>
@@ -331,13 +333,15 @@ export default function ReportsView({
       <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] font-semibold text-slate-400">Periode Cepat:</span>
+            <span className="mr-1 text-[11px] font-semibold text-slate-400">
+              {L('Periode Cepat:', 'Quick Range:')}
+            </span>
             {[
-              { id: 'today', label: 'Hari Ini' },
-              { id: 'yesterday', label: 'Kemarin' },
-              { id: '7d', label: '7 Hari Terakhir' },
-              { id: 'month', label: 'Bulan Ini' },
-              { id: 'all', label: 'Semua' },
+              { id: 'today', label: L('Hari Ini', 'Today') },
+              { id: 'yesterday', label: L('Kemarin', 'Yesterday') },
+              { id: '7d', label: L('7 Hari Terakhir', 'Last 7 Days') },
+              { id: 'month', label: L('Bulan Ini', 'This Month') },
+              { id: 'all', label: L('Semua', 'All') },
             ].map((p) => (
               <button
                 key={p.id}
@@ -360,7 +364,7 @@ export default function ReportsView({
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800"
           >
             <RotateCcw className="h-3 w-3" />
-            Reset Filter
+            {L('Reset Filter', 'Reset Filters')}
           </button>
         </div>
 
@@ -398,7 +402,7 @@ export default function ReportsView({
               onChange={(e) => setFilters({ ...filters, section_id: e.target.value, page: 1 })}
               className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 focus:bg-white lg:w-40"
             >
-              <option value="">Semua Section</option>
+              <option value="">{L('Semua Section', 'All Sections')}</option>
               {sections.map((sec) => (
                 <option key={sec.id} value={sec.id}>
                   {sec.name}
@@ -410,7 +414,7 @@ export default function ReportsView({
               type="text"
               value={filters.line}
               onChange={(e) => setFilters({ ...filters, line: e.target.value })}
-              placeholder="Filter Line (misal: 11B)"
+              placeholder={L('Filter Line (misal: 11B)', 'Filter Line (e.g. 11B)')}
               className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 focus:bg-white lg:w-36"
             />
           )}
@@ -421,7 +425,10 @@ export default function ReportsView({
               type="text"
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              placeholder="Cari Style, PO, No. LOT, Panel, Catatan..."
+              placeholder={L(
+                'Cari Style, PO, No. LOT, Panel, Catatan...',
+                'Search Style, PO, LOT No., Panel, Notes...'
+              )}
               className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
             />
           </div>
@@ -430,7 +437,7 @@ export default function ReportsView({
             type="submit"
             className="h-9 shrink-0 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white transition hover:bg-blue-700"
           >
-            Terapkan
+            {L('Terapkan', 'Apply')}
           </button>
         </form>
       </div>
@@ -438,7 +445,9 @@ export default function ReportsView({
       {/* Compact KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
-          <p className="text-[11px] font-semibold text-slate-500">Cakupan Laporan</p>
+          <p className="text-[11px] font-semibold text-slate-500">
+            {L('Cakupan Laporan', 'Report Scope')}
+          </p>
           <p className="mt-1 text-lg font-extrabold text-slate-900">
             {summaryRows.length}{' '}
             <span className="text-xs font-semibold text-slate-500">
@@ -455,7 +464,9 @@ export default function ReportsView({
             <span className="text-emerald-700">{formatNumberID(totals.cutting)}</span>{' '}
             <span className="text-xs font-semibold text-slate-500">Pcs</span>
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Output gelar &amp; potong</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            {L('Output gelar & potong', 'Spreading & cutting output')}
+          </p>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold text-slate-500">Numbering / Fuse / Repin</p>
@@ -466,7 +477,9 @@ export default function ReportsView({
             <span className="text-xs font-normal text-slate-300">|</span>{' '}
             {formatNumberID(totals.repinning)}
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Proses lanjutan (Pcs)</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            {L('Proses lanjutan (Pcs)', 'Secondary processes (Pcs)')}
+          </p>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold text-slate-500">Loading &amp; Replace</p>
@@ -477,7 +490,9 @@ export default function ReportsView({
             <span className="text-amber-600">{formatNumberID(totals.check_replace)}</span>{' '}
             <span className="text-xs font-semibold text-slate-500">Rep</span>
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Serah terima &amp; ganti panel</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            {L('Serah terima & ganti panel', 'Handover & panel replacement')}
+          </p>
         </div>
       </div>
 
@@ -489,10 +504,10 @@ export default function ReportsView({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  A. Ringkasan per Style — {unitName}
+                  {L('A. Ringkasan per Style', 'A. Summary by Style')} — {unitName}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Cakupan: <strong>{reportData?.meta?.line || 'All Lines'}</strong> •{' '}
+                  {L('Cakupan:', 'Scope:')} <strong>{reportData?.meta?.line || 'All Lines'}</strong> •{' '}
                   {dateRangeLabel}
                 </p>
               </div>
