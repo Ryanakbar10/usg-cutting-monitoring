@@ -570,6 +570,11 @@ export default function DashboardView({
                                 style={{ backgroundColor: row.color }}
                               />
                               <span className="truncate font-semibold text-slate-700">{row.name}</span>
+                              {row.code === 'fuse' && (
+                                <span className="rounded bg-orange-50 px-1 py-0.5 text-[9px] font-bold text-orange-700">
+                                  + Loading
+                                </span>
+                              )}
                               {row.staff_group === 'indirect' && (
                                 <span className="rounded bg-indigo-50 px-1 py-0.5 text-[9px] font-bold text-indigo-700">
                                   Indirect

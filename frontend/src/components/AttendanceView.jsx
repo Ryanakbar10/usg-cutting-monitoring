@@ -759,6 +759,7 @@ export default function AttendanceView({
             <div>
               <p className="text-xs font-bold text-slate-900">
                 Section: {activeSection.name}
+                {activeSection.code === 'fuse' ? ' (Fuse + Loading)' : ''}
                 {activeSection.code === 'special_process' ? ' (Repinning + C&R)' : ''}
                 {activeSection.staff_group === 'indirect' ? ' • Indirect Staff' : ''}
               </p>
@@ -805,6 +806,15 @@ export default function AttendanceView({
                     />
                   )}
                   <span>{sec.name}</span>
+                  {sec.code === 'fuse' && (
+                    <span
+                      className={`rounded px-1 py-0.5 text-[9px] font-bold ${
+                        isSelected ? 'bg-white/20 text-white' : 'bg-orange-50 text-orange-700'
+                      }`}
+                    >
+                      Fuse + Loading
+                    </span>
+                  )}
                   {sec.code === 'special_process' && (
                     <span
                       className={`rounded px-1 py-0.5 text-[9px] font-bold ${
