@@ -771,7 +771,9 @@ export default function AttendanceView({
                 Section: {activeSection.name}
                 {activeSection.code === 'fuse' ? ' (Fuse + Loading)' : ''}
                 {activeSection.code === 'special_process' ? ' (Repinning + C&R)' : ''}
-                {activeSection.staff_group === 'indirect' ? ' • Indirect Staff' : ''}
+                {activeSection.staff_group === 'indirect' && activeSection.name !== 'Indirect Staff'
+                  ? ' • Indirect Staff'
+                  : ''}
               </p>
             </div>
           </div>
@@ -877,13 +879,6 @@ export default function AttendanceView({
                         />
                       )}
                       <span>{sec.name}</span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                          isSelected ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700'
-                        }`}
-                      >
-                        Indirect Staff
-                      </span>
                     </button>
                   );
                 })}

@@ -593,7 +593,7 @@ export default function DashboardView({
                                   + Loading
                                 </span>
                               )}
-                              {row.staff_group === 'indirect' && (
+                              {row.staff_group === 'indirect' && row.name !== 'Indirect Staff' && (
                                 <span className="rounded bg-indigo-50 px-1 py-0.5 text-[9px] font-bold text-indigo-700">
                                   Indirect
                                 </span>

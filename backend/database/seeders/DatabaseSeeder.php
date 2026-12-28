@@ -178,8 +178,8 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'code' => 'record',
-                'name' => 'Record & Leader',
-                'subtitle' => 'Indirect Staff — Tim Record & Leader',
+                'name' => 'Indirect Staff',
+                'subtitle' => 'Tim Indirect Staff',
                 'unit' => 'Org',
                 'color' => '#7C3AED',
                 'sort_order' => 10,
@@ -250,13 +250,13 @@ class DatabaseSeeder extends Seeder
             ['code' => 'numbering', 'email' => 'leader.numbering@usg.co.id', 'name' => 'Leader Absensi Numbering', 'pin' => '4003', 'emp' => 'USG-ABS-03'],
             ['code' => 'fuse', 'email' => 'leader.fuse@usg.co.id', 'name' => 'Leader Absensi Fuse', 'pin' => '4004', 'emp' => 'USG-ABS-04'],
             ['code' => 'special_process', 'email' => 'leader.special_process@usg.co.id', 'name' => 'Leader Absensi Spesial Proses', 'pin' => '4005', 'emp' => 'USG-ABS-05'],
-            ['code' => 'record', 'email' => 'leader.record@usg.co.id', 'name' => 'Leader Absensi Record & Leader', 'pin' => '4009', 'emp' => 'USG-ABS-09'],
+            ['code' => 'record', 'email' => 'leader.record@usg.co.id', 'name' => 'Leader Absensi Indirect Staff', 'pin' => '4009', 'emp' => 'USG-ABS-09'],
         ];
 
-        // Keep existing Record attendance leader name synced to Record & Leader without touching password
+        // Keep existing Indirect attendance leader name synced without touching password
         User::where('email', 'leader.record@usg.co.id')
-            ->where('name', 'Leader Absensi Record')
-            ->update(['name' => 'Leader Absensi Record & Leader']);
+            ->whereIn('name', ['Leader Absensi Record', 'Leader Absensi Record & Leader'])
+            ->update(['name' => 'Leader Absensi Indirect Staff']);
 
         $created = 0;
         foreach ($leaders as $item) {
