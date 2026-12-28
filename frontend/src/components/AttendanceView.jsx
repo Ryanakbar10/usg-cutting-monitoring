@@ -1449,26 +1449,26 @@ export default function AttendanceView({
               <form onSubmit={handleAddOperator} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div className="sm:col-span-6">
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Nama Operator
+                    {L('Nama Operator', 'Operator Name')}
                   </label>
                   <input
                     type="text"
                     required
                     value={newOpName}
                     onChange={(e) => setNewOpName(e.target.value)}
-                    placeholder="Contoh: FAUZAN"
+                    placeholder={L('Masukkan nama operator...', 'Enter operator name...')}
                     className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
                 <div className="sm:col-span-4">
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    NIK (Opsional)
+                    NIK
                   </label>
                   <input
                     type="text"
                     value={newOpNik}
                     onChange={(e) => setNewOpNik(e.target.value)}
-                    placeholder="Contoh: 20240101"
+                    placeholder={L('Masukkan NIK...', 'Enter employee ID...')}
                     className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
@@ -1479,7 +1479,7 @@ export default function AttendanceView({
                     className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     <Plus className="h-4 w-4" />
-                    Tambah
+                    {L('Tambah', 'Add')}
                   </button>
                 </div>
               </form>
@@ -1488,11 +1488,14 @@ export default function AttendanceView({
                 <div className="mt-4 space-y-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-bold text-emerald-900">
-                      Tambah Banyak Operator Sekaligus (Paste Daftar Nama atau Upload Excel/ODS)
+                      {L(
+                        'Tambah Banyak Operator Sekaligus (Tempel Daftar Nama atau Upload Excel/ODS)',
+                        'Add Multiple Operators (Paste List or Upload Excel/ODS)'
+                      )}
                     </p>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
                       <UploadCloud className="h-3.5 w-3.5" />
-                      Import dari Excel / ODS
+                      {L('Import dari Excel / ODS', 'Import Excel / ODS')}
                       <input
                         type="file"
                         accept=".xlsx,.xls,.ods,.csv"
@@ -1505,7 +1508,10 @@ export default function AttendanceView({
                     rows={4}
                     value={bulkText}
                     onChange={(e) => setBulkText(e.target.value)}
-                    placeholder={'Tempel daftar nama (1 baris per operator, opsional koma untuk NIK):\nFAUZAN, 10012\nBAGUS AJI, 10013\nANGGA'}
+                    placeholder={L(
+                      'Tempel daftar operator (1 baris per orang, pisahkan koma untuk NIK):\nNama Operator 1, NIK\nNama Operator 2, NIK',
+                      'Paste operator list (1 line per person, comma-separated for ID):\nOperator Name 1, ID\nOperator Name 2, ID'
+                    )}
                     className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs outline-none focus:border-blue-500"
                   />
                   <div className="flex justify-end">
