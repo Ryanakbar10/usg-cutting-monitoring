@@ -25,7 +25,6 @@ const ATTENDANCE_SECTION_CODES = [
   'numbering',
   'fuse',
   'special_process',
-  'loading',
   'preparation',
   'record',
 ];
@@ -215,7 +214,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
           <div>
             <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              Direct Staff — Cutting (Spreading s/d Loading)
+              Direct Staff — Cutting
             </p>
             <div className="flex flex-wrap gap-1.5">
               {directSections.map((sec) => {

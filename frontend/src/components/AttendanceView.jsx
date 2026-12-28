@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Download,
   FileSpreadsheet,
+  ListChecks,
   Lock,
   Pencil,
   Plus,
@@ -36,7 +37,6 @@ const ATTENDANCE_SECTION_CODES = [
   'numbering',
   'fuse',
   'special_process',
-  'loading',
   'preparation',
   'record',
 ];
@@ -217,6 +217,7 @@ export default function AttendanceView({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [busyOp, setBusyOp] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
   const [selectedOpIds, setSelectedOpIds] = useState([]);
 
   const [msg, setMsg] = useState('');
@@ -287,8 +288,9 @@ export default function AttendanceView({
   );
 
   useEffect(() => {
+    setSelectMode(false);
     setSelectedOpIds([]);
-  }, [activeSection?.id]);
+  }, [activeSection?.id, subTab]);
 
   const canEditActive = activeSection ? canManageAttendance(activeSection.id) : false;
 
@@ -681,6 +683,7 @@ export default function AttendanceView({
       });
       setMsg(res.data.message);
       setSelectedOpIds([]);
+      setSelectMode(false);
       setEditingOpId(null);
       fetchOperators();
     } catch (e) {
@@ -769,7 +772,7 @@ export default function AttendanceView({
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              Direct Staff — Cutting (Spreading s/d Loading)
+              Direct Staff — Cutting
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -1459,41 +1462,59 @@ export default function AttendanceView({
           {/* Operator List */}
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Daftar Operator — {activeSection?.name || ''} ({filteredOperators.length} orang)
-                </h3>
-                {canEditActive && selectedOpIds.length > 0 && (
-                  <div className="inline-flex items-center gap-1.5">
+              <h3 className="text-sm font-bold text-slate-900">
+                Daftar Operator — {activeSection?.name || ''} ({filteredOperators.length} orang)
+              </h3>
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+                {canEditActive && filteredOperators.length > 0 && (
+                  selectMode ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busyOp || selectedOpIds.length === 0}
+                        onClick={handleBulkDeleteOps}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-45"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus Terpilih ({selectedOpIds.length})
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyOp}
+                        onClick={() => {
+                          setSelectMode(false);
+                          setSelectedOpIds([]);
+                        }}
+                        className="h-8 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  ) : (
                     <button
                       type="button"
-                      disabled={busyOp}
-                      onClick={handleBulkDeleteOps}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-60"
+                      onClick={() => {
+                        setSelectMode(true);
+                        setSelectedOpIds([]);
+                        setEditingOpId(null);
+                      }}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/80 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Hapus Terpilih ({selectedOpIds.length})
+                      <ListChecks className="h-3.5 w-3.5" />
+                      Pilih Hapus
                     </button>
-                    <button
-                      type="button"
-                      disabled={busyOp}
-                      onClick={() => setSelectedOpIds([])}
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                    >
-                      Batal
-                    </button>
-                  </div>
+                  )
                 )}
-              </div>
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={opSearch}
-                  onChange={(e) => setOpSearch(e.target.value)}
-                  placeholder="Cari nama / NIK..."
-                  className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs outline-none focus:border-blue-500 focus:bg-white"
-                />
+                <div className="relative flex-1 sm:w-52 sm:flex-initial">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={opSearch}
+                    onChange={(e) => setOpSearch(e.target.value)}
+                    placeholder="Cari nama / NIK..."
+                    className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1510,7 +1531,7 @@ export default function AttendanceView({
                 <table className="w-full min-w-[520px] text-left text-xs">
                   <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
                     <tr>
-                      {canEditActive && (
+                      {canEditActive && selectMode && (
                         <th className="w-10 px-3 py-2.5 text-center">
                           <input
                             type="checkbox"
@@ -1525,22 +1546,32 @@ export default function AttendanceView({
                       <th className="w-14 px-4 py-2.5 text-center">No</th>
                       <th className="px-4 py-2.5">Nama Operator</th>
                       <th className="w-40 px-4 py-2.5">NIK</th>
-                      {canEditActive && <th className="w-36 px-4 py-2.5 text-center">Aksi</th>}
+                      {canEditActive && !selectMode && (
+                        <th className="w-36 px-4 py-2.5 text-center">Aksi</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredOperators.map((op, idx) => {
                       const isEditing = editingOpId === op.id;
-                      const isSelected = selectedOpIds.includes(op.id);
+                      const isSelected = selectMode && selectedOpIds.includes(op.id);
                       return (
                         <tr
                           key={op.id}
+                          onClick={selectMode ? () => toggleSelectOp(op.id) : undefined}
                           className={
-                            isSelected ? 'bg-rose-50/60 hover:bg-rose-50' : 'hover:bg-slate-50/70'
+                            selectMode
+                              ? isSelected
+                                ? 'cursor-pointer bg-rose-50/60 hover:bg-rose-50'
+                                : 'cursor-pointer hover:bg-slate-50/70'
+                              : 'hover:bg-slate-50/70'
                           }
                         >
-                          {canEditActive && (
-                            <td className="px-3 py-2.5 text-center">
+                          {canEditActive && selectMode && (
+                            <td
+                              className="px-3 py-2.5 text-center"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <input
                                 type="checkbox"
                                 checked={isSelected}
@@ -1578,7 +1609,7 @@ export default function AttendanceView({
                               op.nik || '-'
                             )}
                           </td>
-                          {canEditActive && (
+                          {canEditActive && !selectMode && (
                             <td className="px-4 py-2.5 text-center">
                               {isEditing ? (
                                 <div className="inline-flex items-center gap-1">

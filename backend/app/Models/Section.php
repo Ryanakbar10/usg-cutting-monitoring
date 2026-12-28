@@ -13,7 +13,6 @@ class Section extends Model
         'numbering',
         'fuse',
         'special_process',
-        'loading',
         'preparation',
         'record',
     ];

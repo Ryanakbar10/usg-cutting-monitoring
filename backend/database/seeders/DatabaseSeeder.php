@@ -194,7 +194,7 @@ class DatabaseSeeder extends Seeder
 
         $allSections = Section::whereIn('code', array_merge(
             Section::ATTENDANCE_CODES,
-            ['repinning', 'check_replace']
+            ['repinning', 'check_replace', 'loading']
         ))->get()->keyBy('code');
 
         // 2) Migrate any existing operators & attendance records from repinning / check_replace into special_process
@@ -211,10 +211,21 @@ class DatabaseSeeder extends Seeder
                 ->update(['section_id' => $specialSec->id]);
         }
 
-        // 3) Remove obsolete split Repinning & Check and Replace attendance leaders and unused Viewer role
+        // 2b) Loading & Fuse share the same attendance team: migrate any Loading operators/records into Fuse
+        $fuseSec = $allSections->get('fuse');
+        $loadingSec = $allSections->get('loading');
+        if ($fuseSec && $loadingSec) {
+            \App\Models\Operator::where('section_id', $loadingSec->id)
+                ->update(['section_id' => $fuseSec->id]);
+            \App\Models\OperatorAttendance::where('section_id', $loadingSec->id)
+                ->update(['section_id' => $fuseSec->id]);
+        }
+
+        // 3) Remove obsolete split Repinning, Check & Replace, and Loading attendance leaders, plus unused Viewer role
         User::whereIn('email', [
             'leader.repinning@usg.co.id',
             'leader.check_replace@usg.co.id',
+            'leader.loading@usg.co.id',
         ])->where('role', 'attendance_leader')->delete();
         User::where('role', 'viewer')->delete();
 
@@ -231,14 +242,13 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 4) Ensure all 8 Leader Absensi accounts exist (6 Direct Cutting + 2 Indirect Staff)
+        // 4) Ensure all 7 Leader Absensi accounts exist (5 Direct Cutting + 2 Indirect Staff)
         $leaders = [
             ['code' => 'spreading', 'email' => 'leader.spreading@usg.co.id', 'name' => 'Leader Absensi Spreading', 'pin' => '4001', 'emp' => 'USG-ABS-01'],
             ['code' => 'cutting', 'email' => 'leader.cutting@usg.co.id', 'name' => 'Leader Absensi Cutting', 'pin' => '4002', 'emp' => 'USG-ABS-02'],
             ['code' => 'numbering', 'email' => 'leader.numbering@usg.co.id', 'name' => 'Leader Absensi Numbering', 'pin' => '4003', 'emp' => 'USG-ABS-03'],
             ['code' => 'fuse', 'email' => 'leader.fuse@usg.co.id', 'name' => 'Leader Absensi Fuse', 'pin' => '4004', 'emp' => 'USG-ABS-04'],
             ['code' => 'special_process', 'email' => 'leader.special_process@usg.co.id', 'name' => 'Leader Absensi Spesial Proses', 'pin' => '4005', 'emp' => 'USG-ABS-05'],
-            ['code' => 'loading', 'email' => 'leader.loading@usg.co.id', 'name' => 'Leader Absensi Loading', 'pin' => '4007', 'emp' => 'USG-ABS-07'],
             ['code' => 'preparation', 'email' => 'leader.preparation@usg.co.id', 'name' => 'Leader Absensi Preparation', 'pin' => '4008', 'emp' => 'USG-ABS-08'],
             ['code' => 'record', 'email' => 'leader.record@usg.co.id', 'name' => 'Leader Absensi Record', 'pin' => '4009', 'emp' => 'USG-ABS-09'],
         ];
