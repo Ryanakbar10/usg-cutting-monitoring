@@ -451,9 +451,11 @@ export default function SectionDetailModal({
                     )}
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                    <strong className="text-slate-800 dark:text-slate-100">{formatDateID(selectedDate)}</strong>
+                    <strong className="text-slate-800 dark:text-slate-100">
+                      {formatDateLang(selectedDate, lang)}
+                    </strong>
                     {pendingInfo?.carry_over_count > 0
-                      ? ` • +${pendingInfo.carry_over_count} lanjutan`
+                      ? ` • +${pendingInfo.carry_over_count} ${L('lanjutan', 'carry-over')}`
                       : ''}
                   </p>
                 </div>
@@ -520,20 +522,32 @@ export default function SectionDetailModal({
             ) : !pendingInfo || pendingInfo.total_plan_styles === 0 ? (
               <p className="px-4 py-5 text-center text-xs text-slate-500 dark:text-slate-300">
                 {sectionCard.code === 'fuse' || sectionCard.code === 'repinning'
-                  ? `Tidak ada style Plan Hari Ini yang membutuhkan proses ${sectionCard.name} pada ${formatDateID(selectedDate)}.`
-                  : `Belum ada Plan Cut (Plan Hari Ini) pada tanggal ${formatDateID(selectedDate)}.`}
+                  ? L(
+                      `Tidak ada style Plan Hari Ini yang membutuhkan proses ${sectionCard.name} pada ${formatDateLang(selectedDate, lang)}.`,
+                      `No planned styles require ${sectionCard.name} on ${formatDateLang(selectedDate, lang)}.`
+                    )
+                  : L(
+                      `Belum ada Plan Cut (Plan Hari Ini) pada tanggal ${formatDateLang(selectedDate, lang)}.`,
+                      `No Plan Cut scheduled for ${formatDateLang(selectedDate, lang)}.`
+                    )}
               </p>
             ) : filteredPlanStyles.length === 0 ? (
               <div className="flex items-center justify-center gap-2 px-4 py-5 text-xs font-semibold text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
                 <span>
                   {pendingSearch
-                    ? 'Tidak ada style yang cocok dengan pencarian.'
+                    ? L('Tidak ada style yang cocok dengan pencarian.', 'No matching styles found.')
                     : onlyTodayPlan
-                      ? `Belum ada Plan Cut khusus tanggal ${formatDateID(selectedDate)} (klik "Hari Ini" lagi untuk melihat lanjutan dari hari sebelumnya).`
+                      ? L(
+                          `Belum ada Plan Cut khusus tanggal ${formatDateLang(selectedDate, lang)} (klik "Hari Ini" lagi untuk melihat lanjutan dari hari sebelumnya).`,
+                          `No Plan Cut specifically for ${formatDateLang(selectedDate, lang)}.`
+                        )
                       : pendingStatusFilter === 'belum'
-                        ? `Semua style Plan Hari Ini sudah mulai dikerjakan di ${sectionCard.name}!`
-                        : 'Tidak ada style pada filter status ini.'}
+                        ? L(
+                            `Semua style Plan Hari Ini sudah mulai dikerjakan di ${sectionCard.name}!`,
+                            `All planned styles have started in ${sectionCard.name}!`
+                          )
+                        : L('Tidak ada style pada filter status ini.', 'No styles in this status filter.')}
                 </span>
               </div>
             ) : (
@@ -682,7 +696,10 @@ export default function SectionDetailModal({
                   ) : filteredLogs.length === 0 ? (
                     <tr>
                       <td colSpan={canEdit ? 9 : 8} className="px-4 py-8 text-center text-slate-400">
-                        Belum ada data output {sectionCard.name} pada {formatDateID(selectedDate)}.
+                        {L(
+                          `Belum ada data output ${sectionCard.name} pada ${formatDateLang(selectedDate, lang)}.`,
+                          `No ${sectionCard.name} output recorded for ${formatDateLang(selectedDate, lang)}.`
+                        )}
                       </td>
                     </tr>
                   ) : (
