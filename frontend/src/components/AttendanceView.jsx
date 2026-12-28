@@ -1437,16 +1437,21 @@ export default function AttendanceView({
                   </h3>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setBulkOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                <label
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 ${
+                    busyOp ? 'pointer-events-none opacity-60' : ''
+                  }`}
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5" />
-                  {bulkOpen
-                    ? L('Tutup Upload Massal', 'Close Bulk Upload')
-                    : L('Tambah Banyak / Upload Excel', 'Bulk Add / Upload Excel')}
-                </button>
+                  <UploadCloud className="h-3.5 w-3.5" />
+                  <span>{busyOp ? L('Mengunggah...', 'Uploading...') : 'Upload Excel'}</span>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls,.ods,.csv"
+                    disabled={busyOp}
+                    onChange={handleBulkExcelUpload}
+                    className="hidden"
+                  />
+                </label>
               </div>
 
               <form onSubmit={handleAddOperator} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -1486,49 +1491,6 @@ export default function AttendanceView({
                   </button>
                 </div>
               </form>
-
-              {bulkOpen && (
-                <div className="mt-4 space-y-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-emerald-900">
-                      {L(
-                        'Tambah Banyak Operator Sekaligus (Tempel Daftar Nama atau Upload Excel/ODS)',
-                        'Add Multiple Operators (Paste List or Upload Excel/ODS)'
-                      )}
-                    </p>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
-                      <UploadCloud className="h-3.5 w-3.5" />
-                      {L('Upload Excel / ODS', 'Upload Excel / ODS')}
-                      <input
-                        type="file"
-                        accept=".xlsx,.xls,.ods,.csv"
-                        onChange={handleBulkExcelUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                  <textarea
-                    rows={4}
-                    value={bulkText}
-                    onChange={(e) => setBulkText(e.target.value)}
-                    placeholder={L(
-                      'Tempel daftar operator (1 baris per orang, pisahkan koma untuk NIK):\nNama Operator 1, NIK\nNama Operator 2, NIK',
-                      'Paste operator list (1 line per person, comma-separated for ID):\nOperator Name 1, ID\nOperator Name 2, ID'
-                    )}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs outline-none focus:border-blue-500"
-                  />
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={busyOp || !bulkText.trim()}
-                      onClick={handleBulkAddText}
-                      className="rounded-xl bg-[#2F5BE0] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                    >
-                      Simpan Daftar Nama di Atas
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
