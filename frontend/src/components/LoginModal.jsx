@@ -89,7 +89,7 @@ export default function LoginModal({ open, onClose, onSuccess }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
+        className="usg-modal-in w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
       >
         {/* Brand Navy Top Header */}
         <div className="relative overflow-hidden bg-gradient-to-r from-[#131C3A] via-[#192344] to-[#1E3A8A] px-6 py-5 text-white">

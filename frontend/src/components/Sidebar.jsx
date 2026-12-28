@@ -65,13 +65,20 @@ export default function Sidebar({
         key={item.id}
         type="button"
         onClick={() => handleSelect(item.id)}
-        className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+        className={`group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
           isActive
-            ? 'bg-gradient-to-r from-[#3B6CF5] to-[#2F5BE0] text-white shadow-lg shadow-blue-900/40'
+            ? 'bg-gradient-to-r from-[#3B6CF5] to-[#2F5BE0] text-white shadow-lg shadow-blue-600/35 ring-1 ring-white/15'
             : 'text-slate-300 hover:bg-white/8 hover:text-white'
         }`}
       >
-        <Icon className="h-4 w-4 shrink-0" />
+        {isActive && (
+          <span className="absolute top-2 bottom-2 left-1 w-1 rounded-full bg-white/90 shadow-xs" />
+        )}
+        <Icon
+          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+            isActive ? 'scale-105' : 'group-hover:translate-x-0.5'
+          }`}
+        />
         <span>{item.label}</span>
       </button>
     );
@@ -88,8 +95,10 @@ export default function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="relative flex h-full w-64 flex-col justify-between overflow-y-auto bg-[#192344] text-white select-none lg:w-60">
-      <div>
+    <div className="usg-sidebar-bg relative flex h-full w-64 flex-col justify-between overflow-y-auto text-white select-none lg:w-60">
+      {/* Subtle top ambient brand glow */}
+      <div className="pointer-events-none absolute -top-12 left-1/2 h-36 w-48 -translate-x-1/2 rounded-full bg-blue-500/18 blur-3xl" />
+      <div className="relative z-10">
         {/* Close button on mobile drawer */}
         <div className="flex items-center justify-end px-4 pt-3 lg:hidden">
           <button
@@ -197,9 +206,12 @@ export default function Sidebar({
 
         {/* Active Session Pill */}
         {user && (
-          <div className="mx-3.5 mt-6 rounded-xl border border-white/10 bg-white/5 p-3">
+          <div className="mx-3.5 mt-6 rounded-xl border border-white/12 bg-white/[0.06] p-3 backdrop-blur-xs">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
               <span className="truncate">{user.name}</span>
             </div>
             <p className="mt-1 text-[11px] text-slate-400">

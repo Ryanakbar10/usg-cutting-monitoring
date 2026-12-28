@@ -86,7 +86,7 @@ export function ConfirmProvider({ children }) {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
+            className="usg-modal-in relative w-full max-w-sm overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
           >
             {/* Brand top accent bar */}
             <div className={`h-1.5 w-full bg-gradient-to-r ${topAccentCls}`} />

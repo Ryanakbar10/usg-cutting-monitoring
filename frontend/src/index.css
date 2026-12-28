@@ -322,14 +322,147 @@ html.dark textarea::placeholder {
 }
 
 /* Keep sidebar deep navy consistent */
-html.dark aside .bg-\[\#192344\] {
-  background-color: #0f172a !important;
+html.dark aside .bg-\[\#192344\],
+html.dark aside .usg-sidebar-bg {
+  background: linear-gradient(180deg, #0b1224 0%, #0f172a 55%, #091022 100%) !important;
   border-right: 1px solid #1e2b47;
 }
 
 /* Recharts dark mode styling */
 html.dark .recharts-cartesian-grid line {
   stroke: #243352 !important;
+}
+
+/* =========================================================
+   Living UI — Ambient Backdrop, Micro-Interactions & Motion
+   ========================================================= */
+.usg-app-bg {
+  background-color: #f4f7fc;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.07) 0px, transparent 45%),
+    radial-gradient(at 55% 100%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
+  background-attachment: fixed;
+}
+
+html.dark .usg-app-bg {
+  background-color: #091020 !important;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.14) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 45%),
+    radial-gradient(at 55% 100%, rgba(16, 185, 129, 0.07) 0px, transparent 50%);
+}
+
+.usg-sidebar-bg {
+  background: linear-gradient(180deg, #131c3a 0%, #192344 52%, #101834 100%);
+}
+
+@keyframes usgFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes usgCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes usgModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes usgShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.usg-fade-up {
+  animation: usgFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.usg-card-in {
+  animation: usgCardIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 40ms);
+}
+
+.usg-modal-in {
+  animation: usgModalIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.usg-shimmer {
+  background: linear-gradient(90deg, #ffffff 25%, #eef2f9 50%, #ffffff 75%);
+  background-size: 200% 100%;
+  animation: usgShimmer 1.4s ease-in-out infinite;
+}
+
+html.dark .usg-shimmer {
+  background: linear-gradient(90deg, #131c31 25%, #1c2946 50%, #131c31 75%);
+  background-size: 200% 100%;
+}
+
+/* Tactile micro-interaction on buttons */
+button:not(:disabled) {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: 160ms;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usg-fade-up,
+  .usg-card-in,
+  .usg-modal-in,
+  .usg-shimmer {
+    animation: none !important;
+  }
 }
 
 html.dark .recharts-cartesian-axis-tick-value {

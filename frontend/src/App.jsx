@@ -271,7 +271,7 @@ function AppShell() {
   const isTvActive = tvMode && activeTab === 'dashboard';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F4F7FC] lg:flex-row">
+    <div className="usg-app-bg flex min-h-screen flex-col lg:flex-row">
       {/* Mobile / Tablet Sticky Top Bar */}
       {!isTvActive && (
       <div className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-[#192344] px-3 py-2.5 text-white shadow-md sm:gap-3 sm:px-4 sm:py-3 lg:hidden">
@@ -354,13 +354,24 @@ function AppShell() {
               </>
             )}
             <div className="min-w-0">
-              <h1
-                className={`truncate font-extrabold tracking-tight text-[#172554] ${
-                  isTvActive ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
-                }`}
-              >
-                {pageMeta.title}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1
+                  className={`truncate font-extrabold tracking-tight text-[#172554] ${
+                    isTvActive ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
+                  }`}
+                >
+                  {pageMeta.title}
+                </h1>
+                {activeTab === 'dashboard' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 shadow-xs">
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                    </span>
+                    Dress 2
+                  </span>
+                )}
+              </div>
               <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
                 {pageMeta.subtitle}
               </p>
@@ -475,6 +486,10 @@ function AppShell() {
           </div>
         )}
 
+        <div
+          key={activeTab}
+          className={isTvActive ? 'usg-fade-up flex min-h-0 flex-1 flex-col' : 'usg-fade-up'}
+        >
         {activeTab === 'dashboard' && (
           <div className={isTvActive ? 'flex min-h-0 flex-1 flex-col' : ''}>
             <DashboardView
@@ -484,7 +499,7 @@ function AppShell() {
               range={range}
               onRangeChange={setRange}
               onSelectSectionDetail={handleOpenSectionDetail}
-              onGoToAttendance={() => setActiveTab('attendance')}
+              onGoToAttendance={() => handleSelectTab('attendance')}
               tvMode={isTvActive}
             />
           </div>
@@ -604,6 +619,7 @@ function AppShell() {
             }}
           />
         )}
+        </div>
       </main>
 
       <SectionDetailModal

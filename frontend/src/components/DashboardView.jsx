@@ -108,7 +108,10 @@ export default function DashboardView({
     return (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="h-36 animate-pulse rounded-2xl bg-white p-5 shadow-xs" />
+          <div
+            key={i}
+            className="usg-shimmer h-36 rounded-2xl border border-slate-200/70 p-5 shadow-xs"
+          />
         ))}
       </div>
     );
@@ -127,7 +130,7 @@ export default function DashboardView({
           tvMode ? 'gap-2.5 lg:grid-cols-4' : 'gap-3.5 sm:gap-4 xl:grid-cols-4'
         }`}
       >
-        {cards.map((card) => {
+        {cards.map((card, cardIdx) => {
           const Icon = getSectionIcon(card.code);
           const isPositive = card.delta_pct >= 0;
 
@@ -136,24 +139,31 @@ export default function DashboardView({
               key={card.id}
               onClick={() => onSelectSectionDetail?.(card)}
               title={L(`Klik untuk melihat detail produksi ${card.name}`, `Click to view ${card.name} production details`)}
-              className={`group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md ${
+              style={{ '--stagger': cardIdx }}
+              className={`usg-card-in group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-slate-300/90 hover:shadow-lg ${
                 tvMode ? 'p-3 pl-4' : 'p-4 pl-5'
               }`}
             >
+              {/* Subtle ambient section color glow in top-right corner */}
+              <div
+                className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full opacity-[0.11] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.24]"
+                style={{ backgroundColor: card.color }}
+              />
+
               {/* Colored left strip */}
               <span
-                className="absolute inset-y-0 left-0 w-1.5 rounded-l-2xl"
+                className="absolute inset-y-0 left-0 w-1.5 rounded-l-2xl transition-all duration-200 group-hover:w-2"
                 style={{ backgroundColor: card.color }}
               />
 
               {/* Top row: Icon + Name + Value */}
-              <div className="flex items-start gap-2.5">
+              <div className="relative z-10 flex items-start gap-2.5">
                 <div
-                  className={`flex shrink-0 items-center justify-center rounded-full ${
+                  className={`flex shrink-0 items-center justify-center rounded-xl shadow-xs transition-transform duration-200 group-hover:scale-110 ${
                     tvMode ? 'h-8 w-8' : 'h-9 w-9 sm:h-10 sm:w-10'
                   }`}
                   style={{
-                    backgroundColor: `${card.color}1A`,
+                    backgroundColor: `${card.color}18`,
                     color: card.color,
                   }}
                 >
@@ -161,15 +171,15 @@ export default function DashboardView({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <p className="truncate text-[13px] font-semibold text-slate-700">{card.name}</p>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition group-hover:bg-blue-50 group-hover:text-blue-700">
+                    <p className="truncate text-[13px] font-bold text-slate-700">{card.name}</p>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-semibold text-slate-500 transition group-hover:bg-blue-50 group-hover:text-blue-700">
                       <Eye className="h-2.5 w-2.5" />
                       Detail
                     </span>
                   </div>
                   <div className="mt-0.5 flex items-baseline gap-1.5">
                     <span
-                      className={`font-extrabold tracking-tight text-slate-900 ${
+                      className={`font-extrabold tracking-tight tabular-nums text-slate-900 ${
                         tvMode ? 'text-xl xl:text-2xl' : 'text-xl sm:text-2xl'
                       }`}
                     >
@@ -181,17 +191,21 @@ export default function DashboardView({
               </div>
 
               {/* Bottom row: Delta from Target + Mini Sparkline */}
-              <div className={`flex items-end justify-between gap-2 ${tvMode ? 'mt-1.5' : 'mt-3'}`}>
+              <div className={`relative z-10 flex items-end justify-between gap-2 ${tvMode ? 'mt-1.5' : 'mt-3'}`}>
                 {card.target > 0 ? (
                   <div
-                    className={`flex items-center gap-0.5 font-semibold ${
-                      tvMode ? 'text-[11px]' : 'text-xs'
-                    } ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}
+                    className={`inline-flex items-center gap-0.5 rounded-lg px-2 py-0.5 font-bold ${
+                      tvMode ? 'text-[10px]' : 'text-[11px]'
+                    } ${
+                      isPositive
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-rose-50 text-rose-600'
+                    }`}
                   >
                     {isPositive ? (
-                      <ArrowUpRight className="h-3.5 w-3.5" />
+                      <ArrowUpRight className="h-3 w-3" />
                     ) : (
-                      <ArrowDownRight className="h-3.5 w-3.5" />
+                      <ArrowDownRight className="h-3 w-3" />
                     )}
                     <span>
                       {formatPercentID(card.delta_pct, true)} {L('dari target', 'vs target')}
@@ -213,7 +227,7 @@ export default function DashboardView({
                     >
                       <defs>
                         <linearGradient id={`grad-${card.code}`} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={card.color} stopOpacity={0.35} />
+                          <stop offset="5%" stopColor={card.color} stopOpacity={0.38} />
                           <stop offset="95%" stopColor={card.color} stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
@@ -221,9 +235,10 @@ export default function DashboardView({
                         type="monotone"
                         dataKey="value"
                         stroke={card.color}
-                        strokeWidth={2}
+                        strokeWidth={2.2}
                         fill={`url(#grad-${card.code})`}
-                        isAnimationActive={false}
+                        isAnimationActive={true}
+                        animationDuration={650}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -537,7 +552,7 @@ export default function DashboardView({
                               }`}
                             >
                               <div
-                                className="h-full rounded-full transition-all"
+                                className="h-full rounded-full transition-all duration-500 ease-out"
                                 style={{
                                   width: `${barWidth}%`,
                                   backgroundColor: row.color,
