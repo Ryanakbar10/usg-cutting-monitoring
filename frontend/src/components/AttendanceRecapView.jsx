@@ -274,7 +274,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
 
       {/* Section Selector (only in 'section' mode; locked to Leader's own section when logged in as Leader Absensi) */}
       {!isCombined && (isAttendanceLeader && activeSection ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
             <span
               className="h-3 w-3 rounded-full"
@@ -291,10 +291,6 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {user?.name}
-          </span>
         </div>
       ) : (
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">

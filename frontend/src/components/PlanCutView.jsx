@@ -649,7 +649,7 @@ export default function PlanCutView({
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                    Import Target WIP (1 Bulan)
+                    Upload Excel Target WIP (1 Bulan)
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
                     Sheet <strong>SUMMARRY_</strong> (.ods / .xlsx)

@@ -756,31 +756,12 @@ export default function AttendanceView({
               );
             })}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {isManager ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200">
-                <Lock className="h-3.5 w-3.5" />
-                {L('Manager — Akses Lihat Semua Tim (Read-Only)', 'Manager — View All Teams (Read-Only)')}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {isAdmin
-                  ? L('Admin — Akses Penuh Semua Section', 'Admin — Full Access All Sections')
-                  : L(
-                      `Leader Absensi — ${activeSection?.name || ''}`,
-                      `Attendance Leader — ${activeSection?.name || ''}`
-                    )}
-              </span>
-            )}
-          </div>
         </div>
       )}
 
       {/* Revisi #2: Section Selector — hidden on Grafik Absensi when logged out (chart already has its own scope controls); Leaders see ONLY their own section */}
       {canViewFullAttendance && (isAttendanceLeader && activeSection ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
             <span
               className="h-3 w-3 rounded-full"
@@ -797,9 +778,6 @@ export default function AttendanceView({
               </p>
             </div>
           </div>
-          <span className="rounded-xl bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
-            {activeSection.staff_group === 'indirect' ? 'Indirect Staff' : 'Direct Staff'}
-          </span>
         </div>
       ) : (
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
@@ -1465,7 +1443,9 @@ export default function AttendanceView({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
-                  {bulkOpen ? 'Tutup Import Massal' : 'Tambah Banyak / Import Excel'}
+                  {bulkOpen
+                    ? L('Tutup Upload Massal', 'Close Bulk Upload')
+                    : L('Tambah Banyak / Upload Excel', 'Bulk Add / Upload Excel')}
                 </button>
               </div>
 
@@ -1518,7 +1498,7 @@ export default function AttendanceView({
                     </p>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
                       <UploadCloud className="h-3.5 w-3.5" />
-                      {L('Import dari Excel / ODS', 'Import Excel / ODS')}
+                      {L('Upload Excel / ODS', 'Upload Excel / ODS')}
                       <input
                         type="file"
                         accept=".xlsx,.xls,.ods,.csv"
