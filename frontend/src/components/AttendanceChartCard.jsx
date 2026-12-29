@@ -146,7 +146,9 @@ export default function AttendanceChartCard({
               tick={{ fontSize: 10, fill: '#64748B' }}
               axisLine={{ stroke: '#CBD5E1' }}
               tickLine={false}
-              interval={tvMode ? 1 : 0}
+              interval="preserveStartEnd"
+              minTickGap={16}
+              tickMargin={6}
             />
             <YAxis
               yAxisId="left"
@@ -155,7 +157,7 @@ export default function AttendanceChartCard({
               tickFormatter={(v) => (isPct ? `${v}%` : v)}
               axisLine={false}
               tickLine={false}
-              width={40}
+              width={34}
             />
             <YAxis
               yAxisId="right"
@@ -165,7 +167,7 @@ export default function AttendanceChartCard({
               tickFormatter={(v) => (isPct ? `${v}%` : v)}
               axisLine={false}
               tickLine={false}
-              width={36}
+              width={32}
             />
             <Tooltip content={<AttendanceTooltip lang={lang} L={L} />} />
 

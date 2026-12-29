@@ -74,6 +74,7 @@ export default function DashboardView({
 }) {
   const { lang, L } = useLanguage();
   const [chartMode, setChartMode] = useState('production'); // 'production' | 'attendance'
+  const [hiddenSeries, setHiddenSeries] = useState([]);
   const [attScope, setAttScope] = useState('all'); // 'all' | 'direct' | 'indirect'
   const [attUnit, setAttUnit] = useState('count'); // 'count' | 'percent'
   const [attAnalytics, setAttAnalytics] = useState(null);
@@ -389,16 +390,19 @@ export default function DashboardView({
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 11, fill: '#64748B' }}
+                      tick={{ fontSize: 10, fill: '#64748B' }}
                       axisLine={{ stroke: '#CBD5E1' }}
                       tickLine={false}
+                      interval="preserveStartEnd"
+                      minTickGap={22}
+                      tickMargin={6}
                     />
                     <YAxis
                       tickFormatter={formatYAxis}
-                      tick={{ fontSize: 11, fill: '#64748B' }}
+                      tick={{ fontSize: 10, fill: '#64748B' }}
                       axisLine={false}
                       tickLine={false}
-                      width={42}
+                      width={36}
                     />
                     <Tooltip
                       contentStyle={{
@@ -412,42 +416,56 @@ export default function DashboardView({
                         return [`${formatNumberID(value)} ${sec?.unit || 'Pcs'}`, name];
                       }}
                     />
-                    {chartSeries.map((serie) => (
-                      <Line
-                        key={serie.code}
-                        type="monotone"
-                        dataKey={serie.code}
-                        name={serie.name}
-                        stroke={serie.color}
-                        strokeWidth={2.2}
-                        dot={{ r: 3, strokeWidth: 1.5, fill: serie.color }}
-                        activeDot={{ r: 5 }}
-                      />
-                    ))}
+                    {chartSeries
+                      .filter((serie) => !hiddenSeries.includes(serie.code))
+                      .map((serie) => (
+                        <Line
+                          key={serie.code}
+                          type="monotone"
+                          dataKey={serie.code}
+                          name={serie.name}
+                          stroke={serie.color}
+                          strokeWidth={2.2}
+                          dot={{ r: 3, strokeWidth: 1.5, fill: serie.color }}
+                          activeDot={{ r: 5 }}
+                        />
+                      ))}
                   </LineChart>
                 </ResponsiveContainer>
               </div>
 
-              {/* Custom Legend matching Mockup */}
+              {/* Interactive Clickable Legend */}
               <div
                 className={`flex shrink-0 flex-wrap items-center justify-center border-t border-slate-100 ${
-                  tvMode ? 'mt-1.5 gap-x-3 gap-y-1 pt-2' : 'mt-3 gap-x-4 gap-y-1.5 pt-3'
+                  tvMode ? 'mt-1.5 gap-x-2.5 gap-y-1 pt-2' : 'mt-3 gap-x-3 gap-y-1.5 pt-3'
                 }`}
               >
-                {chartSeries.map((serie) => (
-                  <div
-                    key={serie.code}
-                    className={`flex items-center gap-1.5 text-slate-600 ${
-                      tvMode ? 'text-[11px]' : 'text-xs'
-                    }`}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: serie.color }}
-                    />
-                    <span>{serie.name}</span>
-                  </div>
-                ))}
+                {chartSeries.map((serie) => {
+                  const isHidden = hiddenSeries.includes(serie.code);
+                  return (
+                    <button
+                      key={serie.code}
+                      type="button"
+                      onClick={() =>
+                        setHiddenSeries((prev) =>
+                          prev.includes(serie.code)
+                            ? prev.filter((c) => c !== serie.code)
+                            : [...prev, serie.code]
+                        )
+                      }
+                      title={L('Klik untuk tampilkan / sembunyikan garis', 'Click to toggle line')}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 transition hover:bg-slate-100 ${
+                        tvMode ? 'text-[11px]' : 'text-xs'
+                      } ${isHidden ? 'text-slate-400 line-through opacity-50' : 'text-slate-600'}`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: serie.color }}
+                      />
+                      <span>{serie.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </>
           ) : (
