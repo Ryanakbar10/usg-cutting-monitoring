@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Maximize2, Menu, Minimize2, Moon, Sun, User as UserIcon } from 'lucide-react';
+import { Clock, Maximize2, Menu, Minimize2, Moon, Sun, User as UserIcon, X } from 'lucide-react';
 import api from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ConfirmProvider, useConfirm } from './context/ConfirmContext';
@@ -17,9 +17,15 @@ import UploadInputView from './components/UploadInputView';
 import { getTodayISO } from './utils/formatters';
 
 function AppShell() {
-  const { user } = useAuth();
+  const { user, idleLoggedOut, clearIdleNotice } = useAuth();
   const { L } = useLanguage();
   const { confirm } = useConfirm();
+
+  useEffect(() => {
+    if (!idleLoggedOut) return undefined;
+    const t = window.setTimeout(() => clearIdleNotice(), 7000);
+    return () => window.clearTimeout(t);
+  }, [idleLoggedOut, clearIdleNotice]);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loginOpen, setLoginOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -479,6 +485,28 @@ function AppShell() {
             )}
           </div>
         </header>
+
+        {idleLoggedOut && (
+          <div className="usg-fade-up mb-4 flex items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-900 shadow-xs">
+            <span className="flex items-center gap-2">
+              <Clock className="h-4 w-4 shrink-0 text-[#2F5BE0]" />
+              <span>
+                {L(
+                  'Sesi login berakhir otomatis karena tidak ada aktivitas selama 10 menit.',
+                  'Your session was automatically signed out after 10 minutes of inactivity.'
+                )}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={clearIdleNotice}
+              aria-label={L('Tutup', 'Close')}
+              className="rounded-lg p-1 text-blue-600 hover:bg-blue-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {apiError && (
           <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
