@@ -626,7 +626,12 @@ export default function SettingsView({
                           <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
                             {badge.label}
                           </span>
-                          <span className="font-bold text-slate-800">{ev.action}</span>
+                          <span className="font-bold text-slate-800">
+                            {ev.action}
+                            {ev.section && (
+                              <span className="ml-1 font-medium text-slate-400">({ev.section})</span>
+                            )}
+                          </span>
                           <span className="text-slate-400">• {ev.actor}</span>
                         </div>
                         <p className="mt-0.5 text-[11px] text-slate-500">{ev.detail}</p>

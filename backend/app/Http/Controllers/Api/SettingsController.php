@@ -16,6 +16,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SettingsController extends Controller
 {
@@ -198,106 +199,138 @@ class SettingsController extends Controller
             ];
         }
 
-        // 3) Grouped Plan Cut updates (grouped by creator + plan_date + minute)
-        $recentPlans = CutPlan::with('creator:id,name')
-            ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('updated_at', [$rangeStart, $rangeEnd]))
-            ->orderByDesc('updated_at')
-            ->limit(500)
-            ->get()
-            ->groupBy(fn ($p) => ($p->created_by ?: 0).'|'.Carbon::parse($p->plan_date)->toDateString().'|'.($p->updated_at?->format('Y-m-d H:i') ?? ''));
+        $appTz = config('app.timezone', 'UTC');
+        $driver = DB::connection()->getDriverName();
+        $minuteExpr = $driver === 'sqlite'
+            ? "strftime('%Y-%m-%d %H:%M', updated_at)"
+            : "DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i')";
 
-        foreach ($recentPlans->take(40) as $key => $group) {
-            $first = $group->first();
-            $planCount = $group->count();
-            $totalToday = (int) $group->sum('plan_qty_pcs');
+        // 3) Grouped Plan Cut updates (aggregated in SQL so bulk uploads never truncate older events)
+        $planGroups = DB::table('cut_plans')
+            ->selectRaw("created_by, plan_date, {$minuteExpr} as minute_bucket, MAX(updated_at) as last_updated_at, COUNT(*) as plan_count, SUM(plan_qty_pcs) as total_today, MIN(style) as sample_style")
+            ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('updated_at', [$rangeStart, $rangeEnd]))
+            ->groupByRaw("created_by, plan_date, {$minuteExpr}")
+            ->orderByDesc('last_updated_at')
+            ->limit(60)
+            ->get();
+
+        // 4) Grouped WIP Target updates (aggregated in SQL)
+        $targetGroups = DB::table('daily_targets')
+            ->selectRaw("updated_by, {$minuteExpr} as minute_bucket, MAX(updated_at) as last_updated_at, COUNT(*) as target_count, COUNT(DISTINCT production_date) as date_count, MIN(production_date) as min_date, MAX(production_date) as max_date")
+            ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('updated_at', [$rangeStart, $rangeEnd]))
+            ->groupByRaw("updated_by, {$minuteExpr}")
+            ->orderByDesc('last_updated_at')
+            ->limit(60)
+            ->get();
+
+        // 5) Grouped Operator Attendance updates (aggregated in SQL so large sections never crowd out other sections)
+        $attGroups = DB::table('operator_attendances')
+            ->selectRaw("recorded_by, section_id, attendance_date, {$minuteExpr} as minute_bucket, MAX(updated_at) as last_updated_at, COUNT(*) as total_count, SUM(CASE WHEN status = 'H' THEN 1 ELSE 0 END) as present_count")
+            ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('updated_at', [$rangeStart, $rangeEnd]))
+            ->groupByRaw("recorded_by, section_id, attendance_date, {$minuteExpr}")
+            ->orderByDesc('last_updated_at')
+            ->limit(200)
+            ->get();
+
+        $userIds = collect()
+            ->merge($planGroups->pluck('created_by'))
+            ->merge($targetGroups->pluck('updated_by'))
+            ->merge($attGroups->pluck('recorded_by'))
+            ->filter()
+            ->unique()
+            ->values();
+        $userNames = $userIds->isNotEmpty()
+            ? User::whereIn('id', $userIds)->pluck('name', 'id')
+            : collect();
+
+        $attSectionIds = $attGroups->pluck('section_id')->filter()->unique()->values();
+        $sectionNames = $attSectionIds->isNotEmpty()
+            ? Section::whereIn('id', $attSectionIds)->pluck('name', 'id')
+            : collect();
+
+        foreach ($planGroups as $row) {
+            $planCount = (int) $row->plan_count;
+            $totalToday = (int) $row->total_today;
+            $planDateStr = Carbon::parse($row->plan_date)->toDateString();
+            $ts = $row->last_updated_at ? Carbon::parse($row->last_updated_at, $appTz) : null;
+            $key = ($row->created_by ?: 0).'|'.$planDateStr.'|'.($row->minute_bucket ?? '');
             $events[] = [
                 'id' => "plan-{$key}",
                 'type' => 'plancut',
                 'action' => $planCount > 1 ? 'Upload / Update Plan Cut' : 'Update Style Plan Cut',
-                'actor' => $first->creator?->name ?: 'Petugas PPIC',
+                'actor' => ($row->created_by ? ($userNames[$row->created_by] ?? null) : null) ?: 'Petugas PPIC',
                 'section' => 'Plan Cut',
                 'detail' => $planCount > 1
                     ? sprintf(
                         '%d style pada tgl %s (Plan Hari Ini: %s Pcs)',
                         $planCount,
-                        Carbon::parse($first->plan_date)->toDateString(),
+                        $planDateStr,
                         number_format($totalToday, 0, ',', '.')
                     )
                     : sprintf(
                         '%s (Tgl %s • Plan %s Pcs)',
-                        $first->style,
-                        Carbon::parse($first->plan_date)->toDateString(),
-                        number_format((int) $first->plan_qty_pcs, 0, ',', '.')
+                        $row->sample_style ?: '-',
+                        $planDateStr,
+                        number_format($totalToday, 0, ',', '.')
                     ),
-                'timestamp' => $first->updated_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
-                'sort_ts' => $first->updated_at?->timestamp ?? 0,
+                'timestamp' => $ts?->setTimezone('Asia/Jakarta')->toIso8601String(),
+                'sort_ts' => $ts?->timestamp ?? 0,
             ];
         }
 
-        // 4) Grouped WIP Target updates (grouped by updated_by + minute)
-        $recentTargets = DailyTarget::with('updater:id,name')
-            ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('updated_at', [$rangeStart, $rangeEnd]))
-            ->orderByDesc('updated_at')
-            ->limit(500)
-            ->get()
-            ->groupBy(fn ($t) => ($t->updated_by ?: 0).'|'.($t->updated_at?->format('Y-m-d H:i') ?? ''));
-
-        foreach ($recentTargets->take(40) as $key => $group) {
-            $first = $group->first();
-            $dates = $group->pluck('production_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->sort()->values();
+        foreach ($targetGroups as $row) {
+            $dateCount = (int) $row->date_count;
+            $minDate = $row->min_date ? Carbon::parse($row->min_date)->toDateString() : '-';
+            $maxDate = $row->max_date ? Carbon::parse($row->max_date)->toDateString() : '-';
+            $ts = $row->last_updated_at ? Carbon::parse($row->last_updated_at, $appTz) : null;
+            $key = ($row->updated_by ?: 0).'|'.($row->minute_bucket ?? '');
             $events[] = [
                 'id' => "target-{$key}",
                 'type' => 'wip',
-                'action' => $dates->count() > 1 ? 'Import Target Bulanan (WIP)' : 'Update Target Harian',
-                'actor' => $first->updater?->name ?: 'Petugas PPIC',
+                'action' => $dateCount > 1 ? 'Import Target Bulanan (WIP)' : 'Update Target Harian',
+                'actor' => ($row->updated_by ? ($userNames[$row->updated_by] ?? null) : null) ?: 'Petugas PPIC',
                 'section' => 'Target WIP',
-                'detail' => $dates->count() > 1
+                'detail' => $dateCount > 1
                     ? sprintf(
                         '%d target disimpan untuk %d hari (%s s/d %s)',
-                        $group->count(),
-                        $dates->count(),
-                        $dates->first(),
-                        $dates->last()
+                        (int) $row->target_count,
+                        $dateCount,
+                        $minDate,
+                        $maxDate
                     )
                     : sprintf(
                         '%d target section diperbarui untuk tgl %s',
-                        $group->count(),
-                        $dates->first()
+                        (int) $row->target_count,
+                        $minDate
                     ),
-                'timestamp' => $first->updated_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
-                'sort_ts' => $first->updated_at?->timestamp ?? 0,
+                'timestamp' => $ts?->setTimezone('Asia/Jakarta')->toIso8601String(),
+                'sort_ts' => $ts?->timestamp ?? 0,
             ];
         }
 
-        // 5) Grouped Operator Attendance updates (grouped by recorder + section + attendance_date + minute)
-        $recentAttendances = OperatorAttendance::with(['section:id,name', 'recorder:id,name'])
-            ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('updated_at', [$rangeStart, $rangeEnd]))
-            ->orderByDesc('updated_at')
-            ->limit(600)
-            ->get()
-            ->groupBy(fn ($a) => ($a->recorded_by ?: 0).'|'.$a->section_id.'|'.Carbon::parse($a->attendance_date)->toDateString().'|'.($a->updated_at?->format('Y-m-d H:i') ?? ''));
-
-        foreach ($recentAttendances->take(40) as $key => $group) {
-            $first = $group->first();
-            $secName = $first->section?->name ?: 'Section';
-            $attDate = Carbon::parse($first->attendance_date)->toDateString();
-            $presentCount = $group->where('status', 'H')->count();
-            $absentCount = $group->count() - $presentCount;
+        foreach ($attGroups as $row) {
+            $secName = ($row->section_id ? ($sectionNames[$row->section_id] ?? null) : null) ?: 'Section';
+            $attDate = Carbon::parse($row->attendance_date)->toDateString();
+            $totalCount = (int) $row->total_count;
+            $presentCount = (int) $row->present_count;
+            $absentCount = max(0, $totalCount - $presentCount);
+            $ts = $row->last_updated_at ? Carbon::parse($row->last_updated_at, $appTz) : null;
+            $key = ($row->recorded_by ?: 0).'|'.$row->section_id.'|'.$attDate.'|'.($row->minute_bucket ?? '');
             $events[] = [
                 'id' => "att-{$key}",
                 'type' => 'attendance',
                 'action' => 'Simpan / Update Absensi',
-                'actor' => $first->recorder?->name ?: "Leader {$secName}",
+                'actor' => ($row->recorded_by ? ($userNames[$row->recorded_by] ?? null) : null) ?: "Leader {$secName}",
                 'section' => $secName,
                 'detail' => sprintf(
                     '%d operator dicatat untuk tgl %s (Hadir: %d • Tidak Hadir: %d)',
-                    $group->count(),
+                    $totalCount,
                     $attDate,
                     $presentCount,
                     $absentCount
                 ),
-                'timestamp' => $first->updated_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
-                'sort_ts' => $first->updated_at?->timestamp ?? 0,
+                'timestamp' => $ts?->setTimezone('Asia/Jakarta')->toIso8601String(),
+                'sort_ts' => $ts?->timestamp ?? 0,
             ];
         }
 
@@ -305,7 +338,7 @@ class SettingsController extends Controller
         $events = array_map(function ($ev) {
             unset($ev['sort_ts']);
             return $ev;
-        }, array_slice($events, 0, 200));
+        }, array_slice($events, 0, 300));
 
         return response()->json([
             'stats' => [
