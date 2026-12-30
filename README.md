@@ -48,7 +48,7 @@ Buka browser ke `http://localhost:5173`.
 
 ---
 
-## Akun Demo Bawaan (Password Semua Akun: `password123`)
+## Akun Demo Bawaan 
 
 | Role | Email | Hak Akses Update Data |
 | :--- | :--- | :--- |
