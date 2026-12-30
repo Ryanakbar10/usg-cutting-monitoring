@@ -232,24 +232,15 @@ export default function AttendanceChartCard({
       >
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-          <span>
-            Present / Total MP{' '}
-            <span className="text-[10px] text-slate-400">({L('Sumbu Kiri', 'Left Axis')})</span>
-          </span>
+          <span>Present / Total MP</span>
         </div>
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-          <span>
-            {L('Total Absensi', 'Total Absent')}{' '}
-            <span className="text-[10px] text-slate-400">({L('Sumbu Kanan', 'Right Axis')})</span>
-          </span>
+          <span>{L('Total Absensi', 'Total Absent')}</span>
         </div>
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-          <span>
-            {L('Total Absen − (H2 + SL)', 'Total Absent − (H2 + SL)')}{' '}
-            <span className="text-[10px] text-slate-400">({L('Sumbu Kanan', 'Right Axis')})</span>
-          </span>
+          <span>{L('Total Absen − (H2 + SL)', 'Total Absent − (H2 + SL)')}</span>
         </div>
       </div>
     </div>
