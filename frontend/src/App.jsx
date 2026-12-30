@@ -17,7 +17,7 @@ import UploadInputView from './components/UploadInputView';
 import { getTodayISO } from './utils/formatters';
 
 function AppShell() {
-  const { user, idleLoggedOut, clearIdleNotice } = useAuth();
+  const { user, idleLoggedOut, idleLoggedOutMin, clearIdleNotice } = useAuth();
   const { L } = useLanguage();
   const { confirm } = useConfirm();
 
@@ -492,8 +492,8 @@ function AppShell() {
               <Clock className="h-4 w-4 shrink-0 text-[#2F5BE0]" />
               <span>
                 {L(
-                  'Sesi login berakhir otomatis karena tidak ada aktivitas selama 10 menit.',
-                  'Your session was automatically signed out after 10 minutes of inactivity.'
+                  `Sesi login berakhir otomatis karena tidak ada aktivitas selama ${idleLoggedOutMin || 10} menit.`,
+                  `Your session was automatically signed out after ${idleLoggedOutMin || 10} minutes of inactivity.`
                 )}
               </span>
             </span>

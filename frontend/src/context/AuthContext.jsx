@@ -3,8 +3,33 @@ import api from '../api/client';
 
 const AuthContext = createContext(null);
 
-const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes of inactivity
+const IDLE_TIMEOUT_DEFAULT_MIN = 10; // Leader Absensi, Admin, Manager
+const IDLE_TIMEOUT_PRODUCTION_MIN = 15; // Petugas Input Cutting & PPIC
 const LAST_ACTIVITY_KEY = 'usg_last_activity';
+const LAST_ROLE_KEY = 'usg_last_role';
+
+function getIdleMinutesForRole(role) {
+  return role === 'leader' || role === 'ppic'
+    ? IDLE_TIMEOUT_PRODUCTION_MIN
+    : IDLE_TIMEOUT_DEFAULT_MIN;
+}
+
+function getLastRole() {
+  try {
+    return localStorage.getItem(LAST_ROLE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveLastRole(role) {
+  try {
+    if (role) localStorage.setItem(LAST_ROLE_KEY, role);
+    else localStorage.removeItem(LAST_ROLE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function getLastActivity() {
   try {
@@ -25,6 +50,7 @@ function touchLastActivity() {
 function clearLastActivity() {
   try {
     localStorage.removeItem(LAST_ACTIVITY_KEY);
+    localStorage.removeItem(LAST_ROLE_KEY);
   } catch {
     // ignore storage errors
   }
@@ -33,10 +59,10 @@ function clearLastActivity() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [idleLoggedOut, setIdleLoggedOut] = useState(false);
+  const [idleLoggedOutMin, setIdleLoggedOutMin] = useState(0);
   const lastTouchRef = useRef(0);
 
-  const performIdleLogout = useCallback(async () => {
+  const performIdleLogout = useCallback(async (minutes = IDLE_TIMEOUT_DEFAULT_MIN) => {
     const token = localStorage.getItem('usg_auth_token');
     if (token) {
       api.post('/auth/logout').catch(() => {});
@@ -44,7 +70,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('usg_auth_token');
     clearLastActivity();
     setUser(null);
-    setIdleLoggedOut(true);
+    setIdleLoggedOutMin(minutes);
   }, []);
 
   const fetchMe = useCallback(async () => {
@@ -58,14 +84,16 @@ export function AuthProvider({ children }) {
 
     // Check if session already expired while phone was locked / app was closed
     const lastAct = getLastActivity();
-    if (lastAct > 0 && Date.now() - lastAct >= IDLE_TIMEOUT_MS) {
-      await performIdleLogout();
+    const cachedMins = getIdleMinutesForRole(getLastRole());
+    if (lastAct > 0 && Date.now() - lastAct >= cachedMins * 60 * 1000) {
+      await performIdleLogout(cachedMins);
       setLoading(false);
       return;
     }
 
     try {
       const res = await api.get('/auth/me');
+      saveLastRole(res.data.user?.role);
       touchLastActivity();
       setUser(res.data.user);
     } catch {
@@ -87,9 +115,13 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('usg-unauthorized', handleUnauth);
   }, [fetchMe]);
 
-  // Track user activity & enforce 10-minute idle timeout (works across phone sleep / tab switch)
+  // Track user activity & enforce role-based idle timeout (15m Cutting/PPIC, 10m Attendance/Admin/Manager)
   useEffect(() => {
     if (!user) return undefined;
+
+    const timeoutMin = getIdleMinutesForRole(user.role);
+    const timeoutMs = timeoutMin * 60 * 1000;
+    saveLastRole(user.role);
 
     if (!getLastActivity()) {
       touchLastActivity();
@@ -97,10 +129,9 @@ export function AuthProvider({ children }) {
 
     const recordActivity = () => {
       const now = Date.now();
-      // If already past timeout before this interaction, log out instead of extending
       const prev = getLastActivity();
-      if (prev > 0 && now - prev >= IDLE_TIMEOUT_MS) {
-        performIdleLogout();
+      if (prev > 0 && now - prev >= timeoutMs) {
+        performIdleLogout(timeoutMin);
         return;
       }
       if (now - lastTouchRef.current >= 5000) {
@@ -111,8 +142,8 @@ export function AuthProvider({ children }) {
 
     const checkIdle = () => {
       const prev = getLastActivity();
-      if (prev > 0 && Date.now() - prev >= IDLE_TIMEOUT_MS) {
-        performIdleLogout();
+      if (prev > 0 && Date.now() - prev >= timeoutMs) {
+        performIdleLogout(timeoutMin);
       }
     };
 
@@ -145,8 +176,9 @@ export function AuthProvider({ children }) {
     const res = await api.post('/auth/login', payload);
     localStorage.setItem('usg_auth_token', res.data.token);
     lastTouchRef.current = Date.now();
+    saveLastRole(res.data.user?.role);
     touchLastActivity();
-    setIdleLoggedOut(false);
+    setIdleLoggedOutMin(0);
     setUser(res.data.user);
     return res.data.user;
   };
@@ -159,12 +191,12 @@ export function AuthProvider({ children }) {
     } finally {
       localStorage.removeItem('usg_auth_token');
       clearLastActivity();
-      setIdleLoggedOut(false);
+      setIdleLoggedOutMin(0);
       setUser(null);
     }
   };
 
-  const clearIdleNotice = useCallback(() => setIdleLoggedOut(false), []);
+  const clearIdleNotice = useCallback(() => setIdleLoggedOutMin(0), []);
 
   const isAdmin = user?.role === 'admin';
   const isManager = user?.role === 'manager';
@@ -195,7 +227,8 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
-        idleLoggedOut,
+        idleLoggedOut: idleLoggedOutMin > 0,
+        idleLoggedOutMin,
         clearIdleNotice,
         isAdmin,
         isManager,
