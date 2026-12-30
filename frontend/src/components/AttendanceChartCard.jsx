@@ -194,8 +194,8 @@ export default function AttendanceChartCard({
               stroke="#10B981"
               strokeWidth={2.6}
               connectNulls
-              dot={{ r: 3, strokeWidth: 1.5, fill: '#10B981' }}
-              activeDot={{ r: 5 }}
+              dot={recordedDays <= 1 ? { r: 3.5, strokeWidth: 1.5, fill: '#10B981' } : false}
+              activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#10B981' }}
             />
             <Line
               yAxisId="right"
@@ -205,8 +205,8 @@ export default function AttendanceChartCard({
               stroke="#F43F5E"
               strokeWidth={2.3}
               connectNulls
-              dot={{ r: 2.8, strokeWidth: 1.5, fill: '#F43F5E' }}
-              activeDot={{ r: 5 }}
+              dot={recordedDays <= 1 ? { r: 3.5, strokeWidth: 1.5, fill: '#F43F5E' } : false}
+              activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#F43F5E' }}
             />
             <Line
               yAxisId="right"
@@ -217,8 +217,8 @@ export default function AttendanceChartCard({
               strokeWidth={2.3}
               strokeDasharray="5 3"
               connectNulls
-              dot={{ r: 2.8, strokeWidth: 1.5, fill: '#F59E0B' }}
-              activeDot={{ r: 5 }}
+              dot={recordedDays <= 1 ? { r: 3.5, strokeWidth: 1.5, fill: '#F59E0B' } : false}
+              activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#F59E0B' }}
             />
           </LineChart>
         </ResponsiveContainer>

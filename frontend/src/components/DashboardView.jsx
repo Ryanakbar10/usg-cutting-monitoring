@@ -426,8 +426,8 @@ export default function DashboardView({
                           name={serie.name}
                           stroke={serie.color}
                           strokeWidth={2.2}
-                          dot={{ r: 3, strokeWidth: 1.5, fill: serie.color }}
-                          activeDot={{ r: 5 }}
+                          dot={chartPoints.length <= 1 ? { r: 3.5, strokeWidth: 1.5, fill: serie.color } : false}
+                          activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: serie.color }}
                         />
                       ))}
                   </LineChart>
