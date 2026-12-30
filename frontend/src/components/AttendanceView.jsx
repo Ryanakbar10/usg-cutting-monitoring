@@ -759,8 +759,8 @@ export default function AttendanceView({
         </div>
       )}
 
-      {/* Revisi #2: Section Selector — hidden on Grafik Absensi when logged out (chart already has its own scope controls); Leaders see ONLY their own section */}
-      {canViewFullAttendance && (isAttendanceLeader && activeSection ? (
+      {/* Section Selector: Leaders see ONLY their own section; everyone else can pick any section (also filters Grafik Absensi!) */}
+      {(canViewFullAttendance || subTab === 'chart') && (isAttendanceLeader && activeSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
             <span
@@ -788,13 +788,27 @@ export default function AttendanceView({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {directSections.map((sec) => {
-              const isSelected = Number(activeSection?.id) === Number(sec.id);
+              const isSelected =
+                subTab === 'chart'
+                  ? chartScope === 'section' && Number(activeSection?.id) === Number(sec.id)
+                  : Number(activeSection?.id) === Number(sec.id);
               return (
                 <button
                   key={sec.id}
                   type="button"
                   title={sec.subtitle || sec.name}
                   onClick={async () => {
+                    if (subTab === 'chart') {
+                      if (chartScope === 'section' && Number(activeSection?.id) === Number(sec.id)) {
+                        setChartScope('all');
+                      } else {
+                        setSelectedSectionId(sec.id);
+                        setChartScope('section');
+                      }
+                      setMsg('');
+                      setErr('');
+                      return;
+                    }
                     if (
                       Number(activeSection?.id) !== Number(sec.id) &&
                       !(await confirmDiscardIfDirty())
@@ -849,13 +863,30 @@ export default function AttendanceView({
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {indirectSections.map((sec) => {
-                  const isSelected = Number(activeSection?.id) === Number(sec.id);
+                  const isSelected =
+                    subTab === 'chart'
+                      ? chartScope === 'section' && Number(activeSection?.id) === Number(sec.id)
+                      : Number(activeSection?.id) === Number(sec.id);
                   return (
                     <button
                       key={sec.id}
                       type="button"
                       title={sec.subtitle || sec.name}
                       onClick={async () => {
+                        if (subTab === 'chart') {
+                          if (
+                            chartScope === 'section' &&
+                            Number(activeSection?.id) === Number(sec.id)
+                          ) {
+                            setChartScope('all');
+                          } else {
+                            setSelectedSectionId(sec.id);
+                            setChartScope('section');
+                          }
+                          setMsg('');
+                          setErr('');
+                          return;
+                        }
                         if (
                           Number(activeSection?.id) !== Number(sec.id) &&
                           !(await confirmDiscardIfDirty())
@@ -1380,7 +1411,15 @@ export default function AttendanceView({
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900">
-                Grafik Absensi — {formatMonthLabel(selectedMonth)}
+                {L('Grafik Absensi', 'Attendance Chart')} —{' '}
+                {chartScope === 'section'
+                  ? activeSection?.name || ''
+                  : chartScope === 'direct'
+                    ? 'Direct Staff'
+                    : chartScope === 'indirect'
+                      ? 'Indirect Staff'
+                      : L('Semua Tim', 'All Teams')}{' '}
+                ({formatMonthLang(selectedMonth, lang)})
               </h3>
             </div>
 
@@ -1395,7 +1434,15 @@ export default function AttendanceView({
           {/* Breakdown of Absence Causes for the Month */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <h3 className="text-sm font-bold text-slate-900">
-              Rincian Tidak Hadir — {formatMonthLabel(selectedMonth)}
+              {L('Rincian Tidak Hadir', 'Absence Breakdown')} —{' '}
+              {chartScope === 'section'
+                ? activeSection?.name || ''
+                : chartScope === 'direct'
+                  ? 'Direct Staff'
+                  : chartScope === 'indirect'
+                    ? 'Indirect Staff'
+                    : L('Semua Tim', 'All Teams')}{' '}
+              ({formatMonthLang(selectedMonth, lang)})
             </h3>
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
               {STATUS_OPTIONS.filter((s) => s.code !== 'H').map((opt) => {
