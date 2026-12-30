@@ -44,7 +44,7 @@ function createAttendancePdfDoc(monthlyData) {
 
   const pageWidth = doc.internal.pageSize.getWidth(); // 297mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 210mm
-  const marginX = 10;
+  const marginX = 8;
 
   const secName = monthlyData?.section?.name || 'Section';
   const secCode = monthlyData?.section?.code || '';
@@ -53,44 +53,44 @@ function createAttendancePdfDoc(monthlyData) {
   const days = monthlyData?.days || [];
   const rows = monthlyData?.rows || [];
 
-  // Top Navy Header Band
+  // Top Navy Header Band (compact so 40+ operators fit cleanly on 1 A4 Landscape page)
   doc.setFillColor(25, 35, 68);
-  doc.rect(marginX, 8, pageWidth - marginX * 2, 14, 'F');
+  doc.rect(marginX, 6, pageWidth - marginX * 2, 11.5, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text('DAFTAR ABSENSI OPERATOR', pageWidth / 2, 14.5, { align: 'center' });
+  doc.setFontSize(11.5);
+  doc.text('DAFTAR ABSENSI OPERATOR', pageWidth / 2, 11.5, { align: 'center' });
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.2);
   doc.setTextColor(203, 213, 225);
   doc.text(
     'PT UNGARAN SARI GARMENTS (BUSANA APPAREL GROUP) - CUTTING DRESS 2',
     pageWidth / 2,
-    19.5,
+    15.8,
     { align: 'center' }
   );
 
   // Meta Info Block (SECTION / LEADER / MONTH)
   doc.setTextColor(30, 41, 59);
-  doc.setFontSize(8.5);
-  const metaY = 27;
+  doc.setFontSize(7.8);
+  const metaY = 21.8;
 
   const secExtra =
     secCode === 'special_process'
-      ? ' (Repinning & Check and Replace)'
-      : secCode === 'preparation' || secCode === 'record'
-        ? ' (Indirect Staff)'
+      ? ' (Repinning + C&R)'
+      : secCode === 'fuse'
+        ? ' (Fuse + Loading)'
         : '';
 
   doc.setFont('helvetica', 'bold');
   doc.text('SECTION', marginX, metaY);
-  doc.text('LEADER', marginX, metaY + 4.5);
-  doc.text('MONTH', marginX, metaY + 9);
+  doc.text('LEADER', marginX, metaY + 3.8);
+  doc.text('MONTH', marginX, metaY + 7.6);
 
   doc.setFont('helvetica', 'normal');
-  doc.text(`: ${secName}${secExtra}`, marginX + 20, metaY);
-  doc.text(`: ${monthlyData?.leader_name || '-'}`, marginX + 20, metaY + 4.5);
-  doc.text(`: ${monthLabel}`, marginX + 20, metaY + 9);
+  doc.text(`: ${secName}${secExtra}`, marginX + 18, metaY);
+  doc.text(`: ${monthlyData?.leader_name || '-'}`, marginX + 18, metaY + 3.8);
+  doc.text(`: ${monthLabel}`, marginX + 18, metaY + 7.6);
 
   // Right-side summary badge
   const totalOps = rows.length;
@@ -101,15 +101,15 @@ function createAttendancePdfDoc(monthlyData) {
   );
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(pageWidth - marginX - 78, metaY - 3, 78, 13.5, 2, 2, 'FD');
+  doc.roundedRect(pageWidth - marginX - 78, metaY - 2.6, 78, 11.2, 1.8, 1.8, 'FD');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(71, 85, 105);
-  doc.text(`TOTAL OPERATOR: ${totalOps} ORG`, pageWidth - marginX - 74, metaY + 1.5);
+  doc.text(`TOTAL OPERATOR: ${totalOps} ORG`, pageWidth - marginX - 74, metaY + 1.2);
   doc.setTextColor(21, 128, 61);
-  doc.text(`HADIR: ${totalH}`, pageWidth - marginX - 74, metaY + 6.5);
+  doc.text(`HADIR: ${totalH}`, pageWidth - marginX - 74, metaY + 5.8);
   doc.setTextColor(190, 18, 60);
-  doc.text(`TIDAK HADIR: ${totalAbs}`, pageWidth - marginX - 38, metaY + 6.5);
+  doc.text(`TIDAK HADIR: ${totalAbs}`, pageWidth - marginX - 38, metaY + 5.8);
 
   // Build Table Headers (2 rows)
   const headRow1 = [
@@ -203,26 +203,38 @@ function createAttendancePdfDoc(monthlyData) {
   });
   bodyRows.push(totalRow);
 
-  // Column widths tuned for 277mm usable width on A4 Landscape
-  const usableWidth = pageWidth - marginX * 2; // 277mm
-  const fixedNo = 7;
+  // Column widths tuned for 281mm usable width on A4 Landscape (extra room on H so 3-4 digit totals never wrap)
+  const usableWidth = pageWidth - marginX * 2; // 281mm
+  const fixedNo = 6.5;
   const fixedName = 35;
-  const fixedNik = 17;
-  const fixedSummary = 5.4;
-  const remainingForDays = usableWidth - fixedNo - fixedName - fixedNik - fixedSummary * SUMMARY_CODES.length;
+  const fixedNik = 16.5;
+  const summaryWidths = SUMMARY_CODES.map((code) => (code === 'H' ? 7.6 : 5.2));
+  const totalSummaryW = summaryWidths.reduce((a, b) => a + b, 0);
+  const remainingForDays = usableWidth - fixedNo - fixedName - fixedNik - totalSummaryW;
   const dayColW = remainingForDays / daysInMonth;
+
+  // Dynamic single-page vertical auto-fit so ALL sections (even 40+ operators) stay on 1 crisp A4 page
+  const startY = 32;
+  const reservedBottom = 25; // Legend + Signature block at bottom of Page 1
+  const headAndTotalH = 12.5;
+  const availBodyH = pageHeight - startY - reservedBottom - headAndTotalH; // ~140.5mm
+  const isDense = rows.length > 22;
+  const targetRowH = rows.length > 0 ? Math.min(4.9, Math.max(2.1, availBodyH / rows.length)) : 4.9;
+  const bodyFontSize = isDense ? Math.max(4.6, Math.min(6.3, targetRowH * 1.52)) : 6.6;
+  const textLineH = bodyFontSize * 0.3527 * 1.15;
+  const padV = isDense ? Math.max(0.22, Math.min(0.85, (targetRowH - textLineH) / 2)) : 1.0;
 
   const columnStyles = {
     0: { cellWidth: fixedNo, halign: 'center' },
-    1: { cellWidth: fixedName, halign: 'left', fontStyle: 'bold' },
-    2: { cellWidth: fixedNik, halign: 'center' },
+    1: { cellWidth: fixedName, halign: 'left', fontStyle: 'bold', overflow: 'ellipsize' },
+    2: { cellWidth: fixedNik, halign: 'center', overflow: 'ellipsize' },
   };
   for (let d = 0; d < daysInMonth; d++) {
     columnStyles[3 + d] = { cellWidth: dayColW, halign: 'center' };
   }
   SUMMARY_CODES.forEach((_, idx) => {
     columnStyles[3 + daysInMonth + idx] = {
-      cellWidth: fixedSummary,
+      cellWidth: summaryWidths[idx],
       halign: 'center',
       fillColor: [248, 250, 252],
     };
@@ -231,17 +243,18 @@ function createAttendancePdfDoc(monthlyData) {
   const totalRowIdx = bodyRows.length - 1;
 
   autoTable(doc, {
-    startY: 39,
-    margin: { left: marginX, right: marginX, bottom: 12 },
+    startY,
+    margin: { left: marginX, right: marginX, bottom: 6 },
     head: [headRow1, headRow2],
     body: bodyRows,
     theme: 'grid',
     styles: {
       font: 'helvetica',
-      fontSize: 6.5,
-      cellPadding: 1.1,
+      fontSize: bodyFontSize,
+      cellPadding: { top: padV, bottom: padV, left: 0.5, right: 0.5 },
+      minCellHeight: isDense ? targetRowH : 0,
       lineColor: [203, 213, 225],
-      lineWidth: 0.2,
+      lineWidth: 0.18,
       textColor: [30, 41, 59],
       valign: 'middle',
     },
@@ -249,8 +262,9 @@ function createAttendancePdfDoc(monthlyData) {
       fillColor: [25, 35, 68],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 6.5,
-      cellPadding: 1.2,
+      fontSize: isDense ? 5.8 : 6.4,
+      cellPadding: isDense ? 0.7 : 1.1,
+      minCellHeight: 0,
     },
     columnStyles,
     didParseCell(data) {
@@ -291,28 +305,30 @@ function createAttendancePdfDoc(monthlyData) {
       if (col >= 3 && col < 3 + daysInMonth && String(data.cell.raw || '').trim() === 'H') {
         const cx = data.cell.x + data.cell.width / 2;
         const cy = data.cell.y + data.cell.height / 2;
+        const s = Math.min(1.1, Math.max(0.6, data.cell.height * 0.25));
         doc.setDrawColor(21, 128, 61);
-        doc.setLineWidth(0.42);
-        doc.line(cx - 1.2, cy + 0.1, cx - 0.3, cy + 1.0);
-        doc.line(cx - 0.3, cy + 1.0, cx + 1.3, cy - 1.0);
+        doc.setLineWidth(Math.max(0.3, s * 0.36));
+        doc.line(cx - s, cy + s * 0.08, cx - s * 0.25, cy + s * 0.85);
+        doc.line(cx - s * 0.25, cy + s * 0.85, cx + s * 1.08, cy - s * 0.85);
       }
     },
   });
 
-  // Official Legend (KETERANGAN) + Signature Block below table
-  let bottomY = (doc.lastAutoTable?.finalY || 140) + 6;
-  if (bottomY + 34 > pageHeight) {
+  // Official Legend (KETERANGAN) + Signature Block below table (always stays on Page 1)
+  const finalY = doc.lastAutoTable?.finalY || 140;
+  let bottomY = Math.min(finalY + 4, pageHeight - 21);
+  if (finalY + 20 > pageHeight) {
     doc.addPage();
-    bottomY = 16;
+    bottomY = 14;
   }
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(6.8);
   doc.setTextColor(15, 23, 42);
   doc.text('KETERANGAN:', marginX, bottomY);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
+  doc.setFontSize(6.4);
   doc.setTextColor(51, 65, 85);
 
   const legendLeft = [
@@ -329,31 +345,31 @@ function createAttendancePdfDoc(monthlyData) {
   ];
 
   legendLeft.forEach((txt, i) => {
-    doc.text(txt, marginX, bottomY + 4.5 + i * 3.8);
+    doc.text(txt, marginX, bottomY + 3.6 + i * 3.2);
   });
   legendRight.forEach((txt, i) => {
-    doc.text(txt, marginX + 86, bottomY + 4.5 + i * 3.8);
+    doc.text(txt, marginX + 86, bottomY + 3.6 + i * 3.2);
   });
 
   // Signature Boxes on right side
   const sigX1 = pageWidth - marginX - 88;
   const sigX2 = pageWidth - marginX - 42;
-  doc.setFontSize(7.5);
+  doc.setFontSize(6.8);
   doc.setTextColor(51, 65, 85);
   doc.text('Dibuat oleh,', sigX1 + 18, bottomY, { align: 'center' });
   doc.text('Diketahui oleh,', sigX2 + 18, bottomY, { align: 'center' });
 
   doc.setDrawColor(148, 163, 184);
   doc.setLineWidth(0.25);
-  doc.line(sigX1, bottomY + 17, sigX1 + 36, bottomY + 17);
-  doc.line(sigX2, bottomY + 17, sigX2 + 36, bottomY + 17);
+  doc.line(sigX1, bottomY + 13.5, sigX1 + 36, bottomY + 13.5);
+  doc.line(sigX2, bottomY + 13.5, sigX2 + 36, bottomY + 13.5);
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
-  doc.text(monthlyData?.leader_name || 'Leader Section', sigX1 + 18, bottomY + 21, {
+  doc.setFontSize(6.6);
+  doc.text(monthlyData?.leader_name || 'Leader Section', sigX1 + 18, bottomY + 17, {
     align: 'center',
   });
-  doc.text('SPV / Manager Cutting', sigX2 + 18, bottomY + 21, { align: 'center' });
+  doc.text('SPV / Manager Cutting', sigX2 + 18, bottomY + 17, { align: 'center' });
 
   const safeSec = secName.replace(/[^A-Za-z0-9]+/g, '_');
   const fileName = `Daftar_Absensi_${safeSec}_${monthlyData?.month || 'bulanan'}.pdf`;

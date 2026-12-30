@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -921,64 +922,70 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
       </div>
       )}
 
-      {/* ==================== PDF PREVIEW MODAL ==================== */}
-      {pdfPreview && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-xs sm:p-5"
-          onClick={handleClosePdfPreview}
-        >
+      {/* ==================== PDF PREVIEW MODAL (Portaled to body for true viewport centering) ==================== */}
+      {pdfPreview &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-xs sm:p-6"
+            onClick={handleClosePdfPreview}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[#192344] px-5 py-3.5 text-white">
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-bold">
-                  Preview PDF — {pdfPreview.fileName}
-                </h3>
-                <p className="text-[11px] text-slate-300">
-                  Format A4 Landscape siap cetak • PT Ungaran Sari Garments
-                </p>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="usg-modal-in flex h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[#192344] px-4 py-3 text-white">
+                <div className="min-w-0">
+                  <h3 className="truncate text-xs font-bold sm:text-sm">
+                    Preview PDF — {pdfPreview.fileName}
+                  </h3>
+                  <p className="text-[11px] text-slate-300">
+                    Format A4 Landscape (1 Halaman) • PT Ungaran Sari Garments
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handlePrintPdf}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    {L('Cetak', 'Print')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isCombined
+                        ? downloadCombinedAttendancePdf(combinedData)
+                        : downloadAttendancePdf(monthlyData)
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClosePdfPreview}
+                    aria-label="Tutup preview PDF"
+                    className="rounded-xl p-1.5 text-slate-300 hover:bg-white/15 hover:text-white"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrintPdf}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  Cetak
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadAttendancePdf(monthlyData)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Download PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClosePdfPreview}
-                  aria-label="Tutup preview PDF"
-                  className="rounded-xl p-1.5 text-slate-300 hover:bg-white/15 hover:text-white"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
 
-            <div className="flex-1 bg-slate-100">
-              <iframe
-                id="usg-attendance-pdf-iframe"
-                src={pdfPreview.blobUrl}
-                title="Preview PDF Rekap Absensi Bulanan"
-                className="h-full w-full border-0"
-              />
+              <div className="flex-1 bg-slate-100">
+                <iframe
+                  id="usg-attendance-pdf-iframe"
+                  src={`${pdfPreview.blobUrl}#view=Fit`}
+                  title="Preview PDF Rekap Absensi Bulanan"
+                  className="h-full w-full border-0"
+                />
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
