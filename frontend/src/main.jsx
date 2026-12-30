@@ -8,3 +8,9 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>
 );
+
+if (typeof window !== 'undefined' && typeof window.__hideUsgSplash === 'function') {
+  requestAnimationFrame(() => {
+    window.__hideUsgSplash();
+  });
+}
