@@ -55,34 +55,43 @@ const SKILL_LEVELS = [
     level: 0,
     label: 'Belum',
     labelEn: 'None',
-    desc: 'Belum menguasai',
+    desc: 'Level 0 — Belum bisa',
     cellCls: 'border-slate-100 bg-slate-50/70 text-slate-300',
     activeBtnCls: 'border-slate-400 bg-slate-200 text-slate-800 shadow-2xs',
     pillCls: 'bg-slate-100 text-slate-500 border border-slate-200',
   },
   {
     level: 1,
-    label: 'Belajar',
-    labelEn: 'Learning',
-    desc: 'Level 1 — Tahap belajar / pendampingan',
+    label: 'Dasar',
+    labelEn: 'Basic',
+    desc: 'Level 1 — Dasar / butuh bimbingan',
     cellCls: 'border-amber-200 bg-amber-50 text-amber-800',
     activeBtnCls: 'border-amber-400 bg-amber-100 text-amber-900 shadow-2xs',
     pillCls: 'bg-amber-100 text-amber-800 border border-amber-200',
   },
   {
     level: 2,
+    label: 'Cukup',
+    labelEn: 'Fair',
+    desc: 'Level 2 — Bisa dengan pengawasan',
+    cellCls: 'border-sky-200 bg-sky-50 text-sky-700',
+    activeBtnCls: 'border-sky-400 bg-sky-100 text-sky-900 shadow-2xs',
+    pillCls: 'bg-sky-100 text-sky-700 border border-sky-200',
+  },
+  {
+    level: 3,
     label: 'Menguasai',
     labelEn: 'Proficient',
-    desc: 'Level 2 — Menguasai secara mandiri',
+    desc: 'Level 3 — Menguasai secara mandiri',
     cellCls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     activeBtnCls: 'border-emerald-500 bg-emerald-600 text-white shadow-xs',
     pillCls: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
   },
   {
-    level: 3,
+    level: 4,
     label: 'Mahir',
     labelEn: 'Expert',
-    desc: 'Level 3 — Ahli & bisa melatih',
+    desc: 'Level 4 — Ahli & bisa melatih',
     cellCls: 'border-[#2F5BE0] bg-[#2F5BE0] text-white',
     activeBtnCls: 'border-[#192344] bg-[#2F5BE0] text-white shadow-xs',
     pillCls: 'bg-[#2F5BE0] text-white border border-[#2F5BE0]',
@@ -144,7 +153,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
   // Filter Cari Skill & Pagination (max 10 rows per page)
   const [searchText, setSearchText] = useState('');
   const [filterSkill, setFilterSkill] = useState('');
-  const [filterLevel, setFilterLevel] = useState('2'); // '1' | '2' | '3' | '0'
+  const [filterLevel, setFilterLevel] = useState('3'); // '1' | '2' | '3' | '4' | '0'
   const [page, setPage] = useState(1);
 
   // Pop-up Modal state for editing one operator's 7 skills directly
@@ -269,7 +278,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
 
     const bySkill = {};
     SKILL_DEFINITIONS.forEach((sk) => {
-      bySkill[sk.code] = { level_1: 0, level_2: 0, level_3: 0, mastered: 0 };
+      bySkill[sk.code] = { level_1: 0, level_2: 0, level_3: 0, level_4: 0, mastered: 0 };
     });
 
     const filtered = [];
@@ -284,9 +293,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
 
       SKILL_DEFINITIONS.forEach((sk) => {
         const lvl = Number(skMap[sk.code] || 0);
-        if (lvl === 1) learningCount++;
-        else if (lvl === 2) masteredCount++;
-        else if (lvl === 3) {
+        if (lvl === 1 || lvl === 2) learningCount++;
+        else if (lvl === 3) masteredCount++;
+        else if (lvl === 4) {
           masteredCount++;
           expertCount++;
         }
@@ -302,7 +311,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         if (filterLevel === '0') {
           if (opLvl !== 0) return;
         } else {
-          const minLvl = Number(filterLevel || 2);
+          const minLvl = Number(filterLevel || 3);
           if (opLvl < minLvl) return;
         }
       }
@@ -313,11 +322,12 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
       SKILL_DEFINITIONS.forEach((sk) => {
         const lvl = Number(skMap[sk.code] || 0);
         if (lvl === 1) bySkill[sk.code].level_1++;
-        else if (lvl === 2) {
-          bySkill[sk.code].level_2++;
-          bySkill[sk.code].mastered++;
-        } else if (lvl === 3) {
+        else if (lvl === 2) bySkill[sk.code].level_2++;
+        else if (lvl === 3) {
           bySkill[sk.code].level_3++;
+          bySkill[sk.code].mastered++;
+        } else if (lvl === 4) {
+          bySkill[sk.code].level_4++;
           bySkill[sk.code].mastered++;
         }
       });
@@ -367,8 +377,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     if (!filterSkill) return '';
     const skLabel = SKILL_DEFINITIONS.find((s) => s.code === filterSkill)?.label || filterSkill;
     if (filterLevel === '0') return `Filter: Belum ${skLabel}`;
-    if (filterLevel === '1') return `Filter: Min. Belajar ${skLabel}`;
-    if (filterLevel === '3') return `Filter: Mahir ${skLabel}`;
+    if (filterLevel === '1') return `Filter: Min. Dasar ${skLabel}`;
+    if (filterLevel === '2') return `Filter: Min. Cukup ${skLabel}`;
+    if (filterLevel === '4') return `Filter: Mahir ${skLabel}`;
     return `Filter: Menguasai ${skLabel}`;
   }, [filterSkill, filterLevel]);
 
@@ -404,8 +415,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
 
   const renderLevelSymbol = (lvl) => {
     if (lvl === 1) return <span className="text-[11px] font-extrabold">1</span>;
-    if (lvl === 2) return <Check className="h-3.5 w-3.5 stroke-[2.75]" />;
-    if (lvl === 3) return <Star className="h-3.5 w-3.5 fill-current" />;
+    if (lvl === 2) return <span className="text-[11px] font-extrabold">2</span>;
+    if (lvl === 3) return <Check className="h-3.5 w-3.5 stroke-[2.75]" />;
+    if (lvl === 4) return <Star className="h-3.5 w-3.5 fill-current" />;
     return <span className="text-xs font-medium">-</span>;
   };
 
@@ -604,7 +616,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                 value={filterSkill}
                 onChange={(e) => {
                   setFilterSkill(e.target.value);
-                  if (!e.target.value) setFilterLevel('2');
+                  if (!e.target.value) setFilterLevel('3');
                 }}
                 aria-label="Filter berdasarkan skill"
                 className="h-9 cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
@@ -625,10 +637,11 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                 aria-label="Filter level skill"
                 className="h-9 cursor-pointer rounded-xl border border-blue-200 bg-blue-50/70 px-2.5 text-xs font-semibold text-blue-700 outline-none focus:border-blue-500"
               >
-                <option value="2">{L('Min. Menguasai (✓ & ★)', 'Min. Proficient (✓ & ★)')}</option>
-                <option value="1">{L('Min. Belajar (1, ✓, ★)', 'Min. Learning (1, ✓, ★)')}</option>
-                <option value="3">{L('Khusus Mahir (★)', 'Expert Only (★)')}</option>
-                <option value="0">{L('Belum Menguasai (-)', 'Not Yet (-)')}</option>
+                <option value="3">{L('Min. Menguasai (✓ & ★)', 'Min. Proficient (✓ & ★)')}</option>
+                <option value="2">{L('Min. Cukup (2, ✓, ★)', 'Min. Fair (2, ✓, ★)')}</option>
+                <option value="1">{L('Min. Dasar (1–★)', 'Min. Basic (1–★)')}</option>
+                <option value="4">{L('Khusus Mahir (★)', 'Expert Only (★)')}</option>
+                <option value="0">{L('Belum Bisa (-)', 'None (-)')}</option>
               </select>
             )}
 
@@ -638,7 +651,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                 onClick={() => {
                   setSearchText('');
                   setFilterSkill('');
-                  setFilterLevel('2');
+                  setFilterLevel('3');
                 }}
                 className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
@@ -708,7 +721,15 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                 <span
                   className={`inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold ${lv.pillCls}`}
                 >
-                  {lv.level === 0 ? '-' : lv.level === 1 ? '1' : lv.level === 2 ? '✓' : '★'}
+                  {lv.level === 0
+                    ? '-'
+                    : lv.level === 1
+                      ? '1'
+                      : lv.level === 2
+                        ? '2'
+                        : lv.level === 3
+                          ? '✓'
+                          : '★'}
                 </span>
                 <span className="font-semibold">{L(lv.label, lv.labelEn)}</span>
               </span>
@@ -1002,7 +1023,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="usg-modal-in flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              className="usg-modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
             >
               {/* Navy USG Header */}
               <div className="flex items-start justify-between gap-3 bg-[#192344] px-5 py-4 text-white">
@@ -1050,7 +1071,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                       className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <span className="text-xs font-bold text-slate-800">{sk.label}</span>
-                      <div className="grid grid-cols-4 gap-1.5 sm:flex sm:items-center">
+                      <div className="grid grid-cols-5 gap-1.5 sm:flex sm:items-center">
                         {SKILL_LEVELS.map((lv) => {
                           const isActive = currentLvl === lv.level;
                           return (
@@ -1063,7 +1084,8 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                                   [sk.code]: lv.level,
                                 }))
                               }
-                              className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                              title={lv.desc}
+                              className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-bold transition ${
                                 isActive
                                   ? lv.activeBtnCls
                                   : 'border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-slate-800'
@@ -1071,9 +1093,10 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                             >
                               {lv.level === 0 && <span>-</span>}
                               {lv.level === 1 && <span>1</span>}
-                              {lv.level === 2 && <Check className="h-3 w-3 stroke-[2.75]" />}
-                              {lv.level === 3 && <Star className="h-3 w-3 fill-current" />}
-                              <span>{L(lv.label, lv.labelEn)}</span>
+                              {lv.level === 2 && <span>2</span>}
+                              {lv.level === 3 && <Check className="h-3 w-3 stroke-[2.75]" />}
+                              {lv.level === 4 && <Star className="h-3 w-3 fill-current" />}
+                              <span className="hidden sm:inline">{L(lv.label, lv.labelEn)}</span>
                             </button>
                           );
                         })}
@@ -1089,7 +1112,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                   {L('Dikuasai:', 'Mastered:')}{' '}
                   <strong className="text-emerald-700">
                     {
-                      SKILL_DEFINITIONS.filter((sk) => Number(modalSkills[sk.code] || 0) >= 2).length
+                      SKILL_DEFINITIONS.filter((sk) => Number(modalSkills[sk.code] || 0) >= 3).length
                     }
                     /{SKILL_DEFINITIONS.length}
                   </strong>

@@ -87,6 +87,7 @@ class SkillMatrixController extends Controller
                 'level_1' => 0,
                 'level_2' => 0,
                 'level_3' => 0,
+                'level_4' => 0,
                 'mastered' => 0,
             ];
         }
@@ -103,13 +104,13 @@ class SkillMatrixController extends Controller
 
             foreach (OperatorSkill::SKILL_CODES as $code) {
                 $lvl = (int) ($skillsByOp[$op->id][$code] ?? 0);
-                $lvl = max(0, min(3, $lvl));
+                $lvl = max(0, min(4, $lvl));
                 $skillMap[$code] = $lvl;
-                if ($lvl === 1) {
+                if ($lvl === 1 || $lvl === 2) {
                     $learningCount++;
-                } elseif ($lvl === 2) {
-                    $masteredCount++;
                 } elseif ($lvl === 3) {
+                    $masteredCount++;
+                } elseif ($lvl === 4) {
                     $masteredCount++;
                     $expertCount++;
                 }
@@ -123,7 +124,7 @@ class SkillMatrixController extends Controller
                         continue;
                     }
                 } else {
-                    $minLevel = is_numeric($minLevelParam) ? max(1, min(3, (int) $minLevelParam)) : 2;
+                    $minLevel = is_numeric($minLevelParam) ? max(1, min(4, (int) $minLevelParam)) : 3;
                     if ($opLvl < $minLevel) {
                         continue;
                     }
@@ -144,9 +145,11 @@ class SkillMatrixController extends Controller
                     $bySkill[$code]['level_1']++;
                 } elseif ($lvl === 2) {
                     $bySkill[$code]['level_2']++;
-                    $bySkill[$code]['mastered']++;
                 } elseif ($lvl === 3) {
                     $bySkill[$code]['level_3']++;
+                    $bySkill[$code]['mastered']++;
+                } elseif ($lvl === 4) {
+                    $bySkill[$code]['level_4']++;
                     $bySkill[$code]['mastered']++;
                 }
             }
@@ -232,7 +235,7 @@ class SkillMatrixController extends Controller
                 if (! isset($validSkillSet[$code])) {
                     continue;
                 }
-                $level = max(0, min(3, (int) $rawLevel));
+                $level = max(0, min(4, (int) $rawLevel));
                 if ($level === 0) {
                     $clearPairsByOp[$opId][] = $code;
                 } else {

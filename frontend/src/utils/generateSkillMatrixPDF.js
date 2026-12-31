@@ -13,9 +13,10 @@ const SKILL_COLS = [
 
 const LEVEL_PDF_STYLE = {
   0: { text: '-', fill: [255, 255, 255], color: [148, 163, 184] },
-  1: { text: '1 • Belajar', fill: [254, 243, 199], color: [180, 83, 9] },
-  2: { text: '2 • Menguasai', fill: [220, 252, 231], color: [21, 128, 61] },
-  3: { text: '3 • Mahir', fill: [219, 234, 254], color: [29, 78, 216] },
+  1: { text: '1 • Dasar', fill: [254, 243, 199], color: [180, 83, 9] },
+  2: { text: '2 • Cukup', fill: [224, 242, 254], color: [3, 105, 161] },
+  3: { text: '3 • Menguasai', fill: [220, 252, 231], color: [21, 128, 61] },
+  4: { text: '4 • Mahir', fill: [219, 234, 254], color: [29, 78, 216] },
 };
 
 function formatDatePrint() {
@@ -121,10 +122,10 @@ function createSkillMatrixPdfDoc(matrixData, filterNote = '') {
     return r;
   });
 
-  // Footer Summary Row: Total Mastering (>= Level 2) per skill
+  // Footer Summary Row: Total Mastering (>= Level 3) per skill
   const totalRow = [
     {
-      content: 'TOTAL MENGUASAI (L2 + L3)',
+      content: 'TOTAL MENGUASAI (L3 + L4)',
       colSpan: baseCols,
       styles: {
         halign: 'center',
@@ -261,12 +262,13 @@ function createSkillMatrixPdfDoc(matrixData, filterNote = '') {
   doc.text('KETERANGAN LEVEL SKILL:', marginX, bottomY);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.4);
+  doc.setFontSize(6.3);
   doc.setTextColor(51, 65, 85);
-  doc.text('-  : Level 0 — Belum Menguasai', marginX, bottomY + 3.6);
-  doc.text('1  : Level 1 — Belajar (Butuh Pendampingan)', marginX, bottomY + 6.8);
-  doc.text('2  : Level 2 — Menguasai (Mandiri & Standar Produksi)', marginX + 78, bottomY + 3.6);
-  doc.text('3  : Level 3 — Mahir (Ahli / Dapat Melatih Operator Lain)', marginX + 78, bottomY + 6.8);
+  doc.text('-  : Level 0 — Belum Bisa', marginX, bottomY + 3.5);
+  doc.text('1  : Level 1 — Dasar (Butuh Bimbingan)', marginX, bottomY + 6.7);
+  doc.text('2  : Level 2 — Cukup (Dengan Pengawasan)', marginX, bottomY + 9.9);
+  doc.text('3  : Level 3 — Menguasai (Mandiri & Standar Produksi)', marginX + 76, bottomY + 3.5);
+  doc.text('4  : Level 4 — Mahir (Ahli / Dapat Melatih Operator Lain)', marginX + 76, bottomY + 6.7);
 
   // Signatures
   const sigX1 = pageWidth - marginX - 88;

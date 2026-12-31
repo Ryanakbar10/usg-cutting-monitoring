@@ -2,9 +2,10 @@ import ExcelJS from 'exceljs';
 
 const LEVEL_EXCEL_STYLE = {
   0: { label: '-', fill: 'FFFFFFFF', font: 'FF94A3B8' },
-  1: { label: '1 • Belajar', fill: 'FFFEF3C7', font: 'FFB45309' },
-  2: { label: '2 • Menguasai', fill: 'FFDCFCE7', font: 'FF15803D' },
-  3: { label: '3 • Mahir', fill: 'FFDBEAFE', font: 'FF1D4ED8' },
+  1: { label: '1 • Dasar', fill: 'FFFEF3C7', font: 'FFB45309' },
+  2: { label: '2 • Cukup', fill: 'FFE0F2FE', font: 'FF0369A1' },
+  3: { label: '3 • Menguasai', fill: 'FFDCFCE7', font: 'FF15803D' },
+  4: { label: '4 • Mahir', fill: 'FFDBEAFE', font: 'FF1D4ED8' },
 };
 
 export async function exportSkillMatrixExcel(matrixData, filterNote = '') {
@@ -143,7 +144,7 @@ export async function exportSkillMatrixExcel(matrixData, filterNote = '') {
   // Total Mastering Row
   ws.mergeCells(curRow, 1, curRow, baseCols);
   const totLbl = ws.getCell(curRow, 1);
-  totLbl.value = 'TOTAL MENGUASAI (LEVEL 2 + LEVEL 3)';
+  totLbl.value = 'TOTAL MENGUASAI (LEVEL 3 + LEVEL 4)';
   totLbl.alignment = { horizontal: 'center', vertical: 'middle' };
   totLbl.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
   totLbl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
@@ -175,10 +176,11 @@ export async function exportSkillMatrixExcel(matrixData, filterNote = '') {
   ws.getCell(curRow, 1).font = { name: 'Calibri', size: 10, bold: true };
   curRow++;
   [
-    '- = Level 0: Belum Menguasai',
-    '1 • Belajar = Level 1: Tahap Belajar / Butuh Pendampingan',
-    '2 • Menguasai = Level 2: Menguasai Proses Secara Mandiri',
-    '3 • Mahir = Level 3: Ahli / Dapat Melatih Operator Lain',
+    '- = Level 0: Belum Bisa',
+    '1 • Dasar = Level 1: Dasar / Butuh Bimbingan',
+    '2 • Cukup = Level 2: Bisa dengan Pengawasan',
+    '3 • Menguasai = Level 3: Menguasai Proses Secara Mandiri',
+    '4 • Mahir = Level 4: Ahli / Dapat Melatih Operator Lain',
   ].forEach((txt) => {
     ws.getCell(curRow, 1).value = txt;
     ws.getCell(curRow, 1).font = { name: 'Calibri', size: 9, color: { argb: 'FF334155' } };
