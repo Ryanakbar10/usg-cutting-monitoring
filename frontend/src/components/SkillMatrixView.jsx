@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
   Check,
+  CheckCheck,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -12,18 +13,20 @@ import {
   FileText,
   Filter,
   Layers,
-  Pencil,
+  Paintbrush,
   Printer,
   RotateCcw,
   Save,
   Search,
   ShieldAlert,
   Star,
+  Undo2,
   Users,
   X,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useLanguage } from '../context/LanguageContext';
 import { exportSkillMatrixExcel } from '../utils/exportSkillMatrixExcel';
 import {
@@ -50,14 +53,25 @@ const SKILL_DEFINITIONS = [
   { code: 'check_replace', label: 'Check & Replace', short: 'C&R' },
 ];
 
+// Primary skill code per section for 1-click quick fill
+const PRIMARY_SKILL_BY_SECTION = {
+  spreading: 'spreading',
+  cutting: 'cutting',
+  numbering: 'numbering',
+  fuse: 'fuse',
+  special_process: 'repinning',
+};
+
 const SKILL_LEVELS = [
   {
     level: 0,
     label: 'Belum',
     labelEn: 'None',
     desc: 'Level 0 — Belum bisa',
-    cellCls: 'border-slate-100 bg-slate-50/70 text-slate-300',
-    activeBtnCls: 'border-slate-400 bg-slate-200 text-slate-800 shadow-2xs',
+    cellCls: 'border-slate-200/80 bg-slate-50/70 text-slate-300',
+    cellEditCls: 'hover:border-blue-300 hover:bg-blue-50/40',
+    stampCls: 'border-slate-300 bg-slate-100 text-slate-700',
+    stampActiveCls: 'border-slate-500 bg-slate-700 text-white ring-2 ring-slate-300 ring-offset-1 shadow-xs',
     pillCls: 'bg-slate-100 text-slate-500 border border-slate-200',
   },
   {
@@ -65,8 +79,10 @@ const SKILL_LEVELS = [
     label: 'Dasar',
     labelEn: 'Basic',
     desc: 'Level 1 — Dasar / butuh bimbingan',
-    cellCls: 'border-amber-200 bg-amber-50 text-amber-800',
-    activeBtnCls: 'border-amber-400 bg-amber-100 text-amber-900 shadow-2xs',
+    cellCls: 'border-amber-300 bg-amber-100/90 text-amber-800',
+    cellEditCls: 'hover:bg-amber-200/70',
+    stampCls: 'border-amber-200 bg-amber-50 text-amber-800',
+    stampActiveCls: 'border-amber-500 bg-amber-500 text-white ring-2 ring-amber-200 ring-offset-1 shadow-xs',
     pillCls: 'bg-amber-100 text-amber-800 border border-amber-200',
   },
   {
@@ -74,8 +90,10 @@ const SKILL_LEVELS = [
     label: 'Cukup',
     labelEn: 'Fair',
     desc: 'Level 2 — Bisa dengan pengawasan',
-    cellCls: 'border-sky-200 bg-sky-50 text-sky-700',
-    activeBtnCls: 'border-sky-400 bg-sky-100 text-sky-900 shadow-2xs',
+    cellCls: 'border-sky-300 bg-sky-100/90 text-sky-800',
+    cellEditCls: 'hover:bg-sky-200/70',
+    stampCls: 'border-sky-200 bg-sky-50 text-sky-700',
+    stampActiveCls: 'border-sky-600 bg-sky-600 text-white ring-2 ring-sky-200 ring-offset-1 shadow-xs',
     pillCls: 'bg-sky-100 text-sky-700 border border-sky-200',
   },
   {
@@ -83,8 +101,10 @@ const SKILL_LEVELS = [
     label: 'Menguasai',
     labelEn: 'Proficient',
     desc: 'Level 3 — Menguasai secara mandiri',
-    cellCls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    activeBtnCls: 'border-emerald-500 bg-emerald-600 text-white shadow-xs',
+    cellCls: 'border-emerald-300 bg-emerald-100 text-emerald-700',
+    cellEditCls: 'hover:bg-emerald-200/70',
+    stampCls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    stampActiveCls: 'border-emerald-600 bg-emerald-600 text-white ring-2 ring-emerald-200 ring-offset-1 shadow-xs',
     pillCls: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
   },
   {
@@ -93,7 +113,9 @@ const SKILL_LEVELS = [
     labelEn: 'Expert',
     desc: 'Level 4 — Ahli & bisa melatih',
     cellCls: 'border-[#2F5BE0] bg-[#2F5BE0] text-white',
-    activeBtnCls: 'border-[#192344] bg-[#2F5BE0] text-white shadow-xs',
+    cellEditCls: 'hover:bg-blue-700',
+    stampCls: 'border-blue-200 bg-blue-50 text-blue-700',
+    stampActiveCls: 'border-[#192344] bg-[#2F5BE0] text-white ring-2 ring-blue-300 ring-offset-1 shadow-xs',
     pillCls: 'bg-[#2F5BE0] text-white border border-[#2F5BE0]',
   },
 ];
@@ -113,6 +135,7 @@ function specialRoleBadgeCls(role) {
 export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyChange }) {
   const { user, isAdmin, isAttendanceLeader, canManageAttendance } = useAuth();
   const { L } = useLanguage();
+  const { confirm } = useConfirm();
 
   const matrixSections = useMemo(() => {
     const filtered = sections.filter((s) => SKILL_MATRIX_SECTION_CODES.includes(s.code));
@@ -127,7 +150,6 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     return matrixSections.find((s) => Number(s.id) === Number(user.section_id)) || null;
   }, [isAttendanceLeader, user?.section_id, matrixSections]);
 
-  // Leaders of Spreading..Spesial Proses are locked to their own section; everyone else can view All Teams or pick a section
   const [selectedSectionId, setSelectedSectionId] = useState('all');
 
   useEffect(() => {
@@ -148,7 +170,16 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
   }, [matrixSections, selectedSectionId]);
 
   const [matrixData, setMatrixData] = useState(null);
+  const [draftSkills, setDraftSkills] = useState({}); // { [operator_id]: { [skill_code]: 0..4 } }
+  const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Mode Stempel state (default: Level 3 Menguasai so leaders can immediately stamp ✓)
+  const [activeStamp, setActiveStamp] = useState(3);
+  const isPaintingRef = useRef(false);
+  const paintValueRef = useRef(3);
+  const handledByMouseDownRef = useRef(false);
 
   // Filter Cari Skill & Pagination (max 10 rows per page)
   const [searchText, setSearchText] = useState('');
@@ -156,24 +187,42 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
   const [filterLevel, setFilterLevel] = useState('3'); // '1' | '2' | '3' | '4' | '0'
   const [page, setPage] = useState(1);
 
-  // Pop-up Estafet state for assessing operators continuously (Previous / Save & Next)
-  const [editingRow, setEditingRow] = useState(null); // current operator row object
-  const [modalQueue, setModalQueue] = useState([]); // snapshotted editable operator_ids in order
-  const [modalSkills, setModalSkills] = useState({}); // { [skill_code]: 0..4 }
-  const [modalDirty, setModalDirty] = useState(false);
-  const [modalSavedFlash, setModalSavedFlash] = useState('');
-  const [savingModal, setSavingModal] = useState(false);
-
   // PDF Preview modal
   const [pdfPreview, setPdfPreview] = useState(null);
 
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  // No unsaved table state since each pop-up saves directly
   useEffect(() => {
-    onDirtyChange?.(false);
-  }, [onDirtyChange]);
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [dirty]);
+
+  // Stop drag-to-paint whenever pointer/mouse button is released anywhere on window
+  useEffect(() => {
+    const stopPainting = () => {
+      isPaintingRef.current = false;
+    };
+    window.addEventListener('pointerup', stopPainting);
+    window.addEventListener('mouseup', stopPainting);
+    window.addEventListener('blur', stopPainting);
+    return () => {
+      window.removeEventListener('pointerup', stopPainting);
+      window.removeEventListener('mouseup', stopPainting);
+      window.removeEventListener('blur', stopPainting);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -183,10 +232,23 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     };
   }, [pdfPreview]);
 
-  // Reset pagination to slide 1 whenever section or filters change
   useEffect(() => {
     setPage(1);
   }, [selectedSectionId, searchText, filterSkill, filterLevel]);
+
+  const confirmDiscardIfDirty = async () => {
+    if (!dirty) return true;
+    return confirm({
+      title: L('Perubahan Belum Disimpan', 'Unsaved Changes'),
+      message: L(
+        'Perubahan matriks skill belum disimpan. Jika lanjut, perubahan yang belum disimpan akan hilang.',
+        'Your skill matrix changes have not been saved yet. Continuing will discard unsaved entries.'
+      ),
+      confirmText: L('Lanjut Tanpa Simpan', 'Continue Without Saving'),
+      cancelText: L('Tetap di Sini', 'Stay Here'),
+      tone: 'warning',
+    });
+  };
 
   const fetchMatrix = useCallback(async () => {
     setLoading(true);
@@ -197,6 +259,12 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
       }
       const res = await api.get('/skill-matrix', { params });
       setMatrixData(res.data);
+      const nextDraft = {};
+      (res.data.rows || []).forEach((r) => {
+        nextDraft[r.operator_id] = { ...(r.skills || {}) };
+      });
+      setDraftSkills(nextDraft);
+      setDirty(false);
     } catch {
       setMatrixData(null);
     } finally {
@@ -216,25 +284,32 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     [canManageAttendance]
   );
 
-  const canEditAnyVisible = isAdmin || Boolean(leaderMatrixSection);
+  const canUseStampBar = isAdmin || Boolean(leaderMatrixSection);
 
-  const loadRowIntoModal = useCallback((row) => {
-    const initial = {};
-    SKILL_DEFINITIONS.forEach((sk) => {
-      initial[sk.code] = Number(row.skills?.[sk.code] || 0);
+  const applyStampToCell = useCallback((operatorId, skillCode, targetLevel) => {
+    setDraftSkills((prev) => {
+      const curRow = prev[operatorId] || {};
+      if (Number(curRow[skillCode] || 0) === targetLevel) return prev;
+      return {
+        ...prev,
+        [operatorId]: {
+          ...curRow,
+          [skillCode]: targetLevel,
+        },
+      };
     });
-    setModalSkills(initial);
-    setModalDirty(false);
-    setEditingRow(row);
+    setDirty(true);
+    setMsg('');
+    setErr('');
   }, []);
 
-  const handleOpenEditModal = (row, queueRows = null) => {
+  const handleCellPointerDown = (row, skillCode, isMouseDrag = false) => {
     if (!user) {
       setMsg('');
       setErr(
         L(
-          'Harus login terlebih dahulu sebagai Leader Section untuk mengisi penilaian skill.',
-          'Please sign in as a Section Leader to assess operator skills.'
+          'Harus login terlebih dahulu sebagai Leader Section untuk mengisi matriks skill.',
+          'Please sign in as a Section Leader to edit the skill matrix.'
         )
       );
       return;
@@ -242,117 +317,121 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     if (!canEditRow(row)) {
       setMsg('');
       setErr(
-        `Akun Anda (${user.name}) hanya memiliki akses lihat. Hanya Leader ${row.section_name} atau Admin yang dapat menilai skill operator ini.`
+        `Akun Anda (${user.name}) hanya memiliki akses lihat. Hanya Leader ${row.section_name} atau Admin yang dapat mengisi matriks skill.`
       );
       return;
     }
+
+    const curLvl = Number((draftSkills[row.operator_id] || row.skills || {})[skillCode] || 0);
+    // Tap on a cell that already matches activeStamp clears it back to 0 (quick undo); otherwise stamp activeStamp
+    const nextLvl = activeStamp !== 0 && curLvl === activeStamp ? 0 : activeStamp;
+
+    if (isMouseDrag) {
+      isPaintingRef.current = true;
+      paintValueRef.current = nextLvl;
+    }
+    applyStampToCell(row.operator_id, skillCode, nextLvl);
+  };
+
+  const handleCellMouseEnter = (row, skillCode) => {
+    if (!isPaintingRef.current || !canEditRow(row)) return;
+    applyStampToCell(row.operator_id, skillCode, paintValueRef.current);
+  };
+
+  const primarySkillCode = activeSection ? PRIMARY_SKILL_BY_SECTION[activeSection.code] || null : null;
+  const primarySkillLabel = primarySkillCode
+    ? SKILL_DEFINITIONS.find((s) => s.code === primarySkillCode)?.label
+    : null;
+
+  const handleQuickFillPrimarySkill = () => {
+    if (!activeSection || !primarySkillCode || !matrixData?.rows?.length) return;
+    if (!canManageAttendance(activeSection.id)) return;
+    const fillLevel = activeStamp === 0 ? 3 : activeStamp;
+    setDraftSkills((prev) => {
+      const next = { ...prev };
+      matrixData.rows.forEach((r) => {
+        const curRow = next[r.operator_id] || { ...(r.skills || {}) };
+        if (!curRow[primarySkillCode]) {
+          next[r.operator_id] = {
+            ...curRow,
+            [primarySkillCode]: fillLevel,
+          };
+        }
+      });
+      return next;
+    });
+    setDirty(true);
     setMsg('');
     setErr('');
-    setModalSavedFlash('');
-    const sourceRows = queueRows || liveModel.rows;
-    const editableIds = sourceRows.filter((r) => canEditRow(r)).map((r) => r.operator_id);
-    setModalQueue(editableIds.includes(row.operator_id) ? editableIds : [row.operator_id]);
-    loadRowIntoModal(row);
   };
 
-  const persistCurrentModalRow = async () => {
-    if (!editingRow) return true;
-    if (!modalDirty) return true;
+  const handleResetDraft = () => {
+    if (!matrixData?.rows) return;
+    const restored = {};
+    matrixData.rows.forEach((r) => {
+      restored[r.operator_id] = { ...(r.skills || {}) };
+    });
+    setDraftSkills(restored);
+    setDirty(false);
+    setMsg('');
+    setErr('');
+  };
 
-    setSavingModal(true);
+  const handleSaveAll = async () => {
+    if (!matrixData?.rows?.length || !dirty) return;
+    setSaving(true);
+    setMsg('');
     setErr('');
     try {
-      const savedMap = { ...modalSkills };
-      await api.post('/skill-matrix', {
-        section_id: editingRow.section_id,
-        entries: [
-          {
-            operator_id: editingRow.operator_id,
-            skills: savedMap,
-          },
-        ],
+      // Group only modified operators by section_id so both single-section Leaders and Admin in "Semua Tim" save cleanly
+      const bySection = {};
+      matrixData.rows.forEach((r) => {
+        if (!canEditRow(r)) return;
+        const orig = r.skills || {};
+        const cur = draftSkills[r.operator_id] || orig;
+        const changed = SKILL_DEFINITIONS.some(
+          (sk) => Number(orig[sk.code] || 0) !== Number(cur[sk.code] || 0)
+        );
+        if (!changed) return;
+        if (!bySection[r.section_id]) bySection[r.section_id] = [];
+        bySection[r.section_id].push({
+          operator_id: r.operator_id,
+          skills: cur,
+        });
       });
 
-      // Update local matrixData immediately so table updates smoothly with zero reload flash
-      setMatrixData((prev) => {
-        if (!prev?.rows) return prev;
-        return {
-          ...prev,
-          rows: prev.rows.map((r) =>
-            r.operator_id === editingRow.operator_id
-              ? { ...r, skills: savedMap }
-              : r
-          ),
-        };
-      });
-      setModalDirty(false);
-      return true;
+      const sectionIds = Object.keys(bySection);
+      if (sectionIds.length === 0) {
+        setDirty(false);
+        return;
+      }
+
+      let totalSavedOps = 0;
+      let lastMessage = '';
+      for (const secId of sectionIds) {
+        const res = await api.post('/skill-matrix', {
+          section_id: Number(secId),
+          entries: bySection[secId],
+        });
+        totalSavedOps += Number(res.data?.saved_operators || bySection[secId].length);
+        lastMessage = res.data?.message || '';
+      }
+
+      setMsg(
+        sectionIds.length === 1 && lastMessage
+          ? lastMessage
+          : `Matriks skill berhasil disimpan (${totalSavedOps} operator diperbarui).`
+      );
+      setDirty(false);
+      await fetchMatrix();
     } catch (e) {
-      setErr(e.response?.data?.message || 'Gagal menyimpan penilaian skill.');
-      return false;
+      setErr(e.response?.data?.message || 'Gagal menyimpan matriks skill.');
     } finally {
-      setSavingModal(false);
+      setSaving(false);
     }
   };
 
-  const editingQueueIdx = editingRow ? modalQueue.indexOf(editingRow.operator_id) : -1;
-  const hasPrevInQueue = editingQueueIdx > 0;
-  const hasNextInQueue = editingQueueIdx !== -1 && editingQueueIdx < modalQueue.length - 1;
-
-  const navigateModalToIndex = (targetIdx, flashName = '') => {
-    const targetOpId = modalQueue[targetIdx];
-    const targetRow = (matrixData?.rows || []).find((r) => r.operator_id === targetOpId);
-    if (!targetRow) {
-      setEditingRow(null);
-      return;
-    }
-    loadRowIntoModal(targetRow);
-    setModalSavedFlash(flashName);
-    // Keep background pagination slide synced with current operator
-    const liveIdx = liveModel.rows.findIndex((r) => r.operator_id === targetOpId);
-    if (liveIdx !== -1) {
-      setPage(Math.floor(liveIdx / ROWS_PER_PAGE) + 1);
-    }
-  };
-
-  const handleModalPrev = async () => {
-    if (!hasPrevInQueue || savingModal) return;
-    const prevName = modalDirty ? editingRow?.name : '';
-    const ok = await persistCurrentModalRow();
-    if (!ok) return;
-    navigateModalToIndex(editingQueueIdx - 1, prevName);
-  };
-
-  const handleModalSaveAndNext = async () => {
-    if (!editingRow || savingModal) return;
-    const curName = editingRow.name;
-    const wasDirty = modalDirty;
-    const ok = await persistCurrentModalRow();
-    if (!ok) return;
-
-    if (hasNextInQueue) {
-      navigateModalToIndex(editingQueueIdx + 1, wasDirty ? curName : '');
-    } else {
-      setEditingRow(null);
-      setModalSavedFlash('');
-      setMsg(L('Penilaian skill selesai disimpan.', 'Skill assessment saved.'));
-    }
-  };
-
-  const handleModalSaveAndClose = async () => {
-    if (!editingRow || savingModal) return;
-    const curName = editingRow.name;
-    const wasDirty = modalDirty;
-    const ok = await persistCurrentModalRow();
-    if (!ok) return;
-    setEditingRow(null);
-    setModalSavedFlash('');
-    if (wasDirty) {
-      setMsg(`Penilaian skill ${curName} berhasil disimpan.`);
-    }
-  };
-
-  // Compute filtered rows & summary across ALL filtered rows (before 10-row pagination)
+  // Compute filtered rows & summary from live draftSkills across ALL filtered rows
   const liveModel = useMemo(() => {
     const rawRows = matrixData?.rows || [];
     const q = searchText.trim().toLowerCase();
@@ -367,7 +446,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     let totalMasteredCells = 0;
 
     rawRows.forEach((r) => {
-      const skMap = r.skills || {};
+      const skMap = draftSkills[r.operator_id] || r.skills || {};
       let masteredCount = 0;
       let learningCount = 0;
       let expertCount = 0;
@@ -434,9 +513,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         by_skill: bySkill,
       },
     };
-  }, [matrixData, searchText, filterSkill, filterLevel]);
+  }, [matrixData, draftSkills, searchText, filterSkill, filterLevel]);
 
-  // Pagination (max 10 rows per page)
+  // Pagination (max 10 rows per slide)
   const totalPages = Math.max(1, Math.ceil(liveModel.rows.length / ROWS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * ROWS_PER_PAGE;
@@ -494,19 +573,21 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     }
   };
 
-  const renderLevelSymbol = (lvl) => {
+  const renderLevelSymbol = (lvl, size = 'md') => {
+    const iconCls = size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5';
     if (lvl === 1) return <span className="text-[11px] font-extrabold">1</span>;
     if (lvl === 2) return <span className="text-[11px] font-extrabold">2</span>;
-    if (lvl === 3) return <Check className="h-3.5 w-3.5 stroke-[2.75]" />;
-    if (lvl === 4) return <Star className="h-3.5 w-3.5 fill-current" />;
+    if (lvl === 3) return <Check className={`${iconCls} stroke-[2.75]`} />;
+    if (lvl === 4) return <Star className={`${iconCls} fill-current`} />;
     return <span className="text-xs font-medium">-</span>;
   };
 
   const hasActiveFilter = Boolean(searchText.trim() || filterSkill);
+  const activeStampMeta = SKILL_LEVELS[activeStamp] || SKILL_LEVELS[3];
 
   return (
     <div className="space-y-4">
-      {/* Section Selector: Only Spreading -> Spesial Proses (no Preparation, no Indirect Staff) */}
+      {/* Section Selector: Only Spreading -> Spesial Proses */}
       {leaderMatrixSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
@@ -522,8 +603,8 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           </div>
           <span className="text-[11px] font-medium text-slate-500">
             {L(
-              'Klik baris operator atau tombol Nilai untuk mengisi skill',
-              'Click an operator row or Assess button to rate skills'
+              'Pilih stempel level lalu klik / seret kotak skill di tabel',
+              'Pick a level stamp, then click or drag across skill cells'
             )}
           </span>
         </div>
@@ -532,7 +613,8 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
+                if (selectedSectionId !== 'all' && !(await confirmDiscardIfDirty())) return;
                 setSelectedSectionId('all');
                 setMsg('');
                 setErr('');
@@ -553,7 +635,13 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                 <button
                   key={sec.id}
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    if (
+                      Number(selectedSectionId) !== Number(sec.id) &&
+                      !(await confirmDiscardIfDirty())
+                    ) {
+                      return;
+                    }
                     setSelectedSectionId(sec.id);
                     setMsg('');
                     setErr('');
@@ -670,7 +758,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
             {liveModel.summary.total_mastered_cells}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">
-            {L('Tersinkron ke database', 'Synced to database')}
+            {dirty
+              ? L('Ada perubahan belum disimpan', 'Unsaved changes')
+              : L('Tersinkron ke database', 'Synced to database')}
           </p>
         </div>
       </div>
@@ -743,24 +833,8 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           </div>
         </div>
 
-        {/* Right: Quick Relay Start + PDF / Excel Exports */}
+        {/* Right: PDF / Excel Exports */}
         <div className="flex flex-wrap items-center gap-2">
-          {canEditAnyVisible && liveModel.rows.some((r) => canEditRow(r)) && (
-            <button
-              type="button"
-              onClick={() => {
-                const firstEditable =
-                  paginatedRows.find((r) => canEditRow(r)) ||
-                  liveModel.rows.find((r) => canEditRow(r));
-                if (firstEditable) handleOpenEditModal(firstEditable, liveModel.rows);
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              {L('Mulai Nilai Estafet', 'Start Relay Rating')}
-            </button>
-          )}
-
           <button
             type="button"
             disabled={!liveModel.rows.length}
@@ -793,8 +867,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         </div>
       </div>
 
-      {/* Main Skill Matrix Table (Max 10 rows per slide) */}
+      {/* Main Skill Matrix Card (Mode Stempel Bar + 10-Row Table) */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+        {/* Card Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
@@ -807,32 +882,102 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
             )}
           </div>
 
-          {/* Compact Level Legend in Header */}
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            {SKILL_LEVELS.map((lv) => (
-              <span
-                key={lv.level}
-                title={lv.desc}
-                className="inline-flex items-center gap-1 text-slate-600"
-              >
+          {/* Read-only Legend (when user cannot edit; editable users see the interactive Stempel Bar right below) */}
+          {!canUseStampBar && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              {SKILL_LEVELS.map((lv) => (
                 <span
-                  className={`inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold ${lv.pillCls}`}
+                  key={lv.level}
+                  title={lv.desc}
+                  className="inline-flex items-center gap-1 text-slate-600"
                 >
-                  {lv.level === 0
-                    ? '-'
-                    : lv.level === 1
-                      ? '1'
-                      : lv.level === 2
-                        ? '2'
-                        : lv.level === 3
-                          ? '✓'
-                          : '★'}
+                  <span
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold ${lv.pillCls}`}
+                  >
+                    {renderLevelSymbol(lv.level, 'sm')}
+                  </span>
+                  <span className="font-semibold">{L(lv.label, lv.labelEn)}</span>
                 </span>
-                <span className="font-semibold">{L(lv.label, lv.labelEn)}</span>
-              </span>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
+
+        {/* Interactive Mode Stempel Bar (Leaders & Admin) */}
+        {canUseStampBar && (
+          <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/80 px-5 py-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
+                <Paintbrush className="h-3.5 w-3.5 text-[#2F5BE0]" />
+                {L('Stempel:', 'Stamp:')}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SKILL_LEVELS.map((lv) => {
+                  const isActive = activeStamp === lv.level;
+                  return (
+                    <button
+                      key={lv.level}
+                      type="button"
+                      title={lv.desc}
+                      onClick={() => setActiveStamp(lv.level)}
+                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                        isActive ? lv.stampActiveCls : `${lv.stampCls} hover:brightness-95`
+                      }`}
+                    >
+                      {renderLevelSymbol(lv.level, 'sm')}
+                      <span>{L(lv.label, lv.labelEn)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {primarySkillLabel && (matrixData?.rows?.length || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={handleQuickFillPrimarySkill}
+                  title={`Isi semua operator kosong di kolom ${primarySkillLabel} dengan stempel ${activeStamp === 0 ? 'Menguasai' : activeStampMeta.label}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  {L(`Isi ${primarySkillLabel}`, `Fill ${primarySkillLabel}`)} (
+                  {activeStamp === 0 ? '✓' : activeStamp === 1 ? '1' : activeStamp === 2 ? '2' : activeStamp === 3 ? '✓' : '★'}
+                  )
+                </button>
+              )}
+
+              {dirty && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleResetDraft}
+                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                  {L('Batal', 'Revert')}
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={saving || !dirty}
+                onClick={handleSaveAll}
+                title={dirty ? L('Ada perubahan belum disimpan', 'Unsaved changes') : undefined}
+                className="relative inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {dirty && !saving && (
+                  <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                    <span className="relative inline-flex h-3 w-3 rounded-full bg-rose-500 ring-2 ring-white" />
+                  </span>
+                )}
+                <Save className="h-3.5 w-3.5" />
+                {saving ? L('Menyimpan...', 'Saving...') : L('Simpan Skill', 'Save Skills')}
+              </button>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <p className="px-5 py-10 text-center text-xs text-slate-400">
@@ -849,8 +994,8 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+            <div className="overflow-x-auto select-none">
+              <table className="w-full min-w-[780px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600">
                     <th className="sticky left-0 z-10 w-11 border-r border-slate-200 bg-slate-50 px-2.5 py-3 text-center">
@@ -881,29 +1026,16 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                         </th>
                       );
                     })}
-                    <th className="w-16 border-r border-slate-200 bg-slate-100 px-2.5 py-3 text-center font-extrabold text-slate-700">
+                    <th className="w-16 bg-slate-100 px-2.5 py-3 text-center font-extrabold text-slate-700">
                       Total
                     </th>
-                    {canEditAnyVisible && (
-                      <th className="w-24 bg-slate-50 px-2.5 py-3 text-center">
-                        {L('Aksi', 'Action')}
-                      </th>
-                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {paginatedRows.map((row) => {
                     const editable = canEditRow(row);
                     return (
-                      <tr
-                        key={row.operator_id}
-                        onClick={editable ? () => handleOpenEditModal(row) : undefined}
-                        className={
-                          editable
-                            ? 'cursor-pointer transition hover:bg-blue-50/40'
-                            : 'hover:bg-slate-50/70'
-                        }
-                      >
+                      <tr key={row.operator_id} className="hover:bg-slate-50/70">
                         <td className="sticky left-0 z-10 border-r border-slate-100 bg-white px-2.5 py-2 text-center font-semibold text-slate-500">
                           {row.no}
                         </td>
@@ -942,20 +1074,48 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                           return (
                             <td
                               key={sk.code}
-                              className={`border-r border-slate-100 px-1.5 py-2 text-center ${
+                              className={`border-r border-slate-100 px-1.5 py-1.5 text-center ${
                                 isFilteredCol ? 'bg-blue-50/35' : ''
                               }`}
                             >
-                              <span
-                                title={`${sk.label}: ${meta.label}`}
-                                className={`mx-auto inline-flex h-7 w-12 items-center justify-center rounded-lg border text-[11px] font-bold ${meta.cellCls}`}
+                              <button
+                                type="button"
+                                onPointerDown={(e) => {
+                                  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                                  e.preventDefault();
+                                  handledByMouseDownRef.current = true;
+                                  handleCellPointerDown(row, sk.code, true);
+                                }}
+                                onPointerEnter={(e) => {
+                                  if (e.pointerType !== 'mouse') return;
+                                  handleCellMouseEnter(row, sk.code);
+                                }}
+                                onClick={() => {
+                                  if (handledByMouseDownRef.current) {
+                                    handledByMouseDownRef.current = false;
+                                    return;
+                                  }
+                                  handleCellPointerDown(row, sk.code, false);
+                                }}
+                                title={
+                                  editable
+                                    ? `${sk.label}: ${meta.label} — klik / seret untuk stempel "${activeStampMeta.label}"`
+                                    : `${sk.label}: ${meta.label}`
+                                }
+                                className={`mx-auto inline-flex h-8 w-14 items-center justify-center rounded-lg border text-[11px] font-bold transition ${
+                                  meta.cellCls
+                                } ${
+                                  editable
+                                    ? `cursor-pointer active:scale-95 ${meta.cellEditCls}`
+                                    : 'cursor-default'
+                                }`}
                               >
                                 {renderLevelSymbol(lvl)}
-                              </span>
+                              </button>
                             </td>
                           );
                         })}
-                        <td className="border-r border-slate-100 bg-slate-50/70 px-2.5 py-2 text-center font-extrabold text-slate-800">
+                        <td className="bg-slate-50/70 px-2.5 py-2 text-center font-extrabold text-slate-800">
                           <span
                             className={
                               row.mastered_count >= 2
@@ -968,30 +1128,11 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                             {row.mastered_count}/{SKILL_DEFINITIONS.length}
                           </span>
                         </td>
-                        {canEditAnyVisible && (
-                          <td
-                            className="px-2.5 py-2 text-center"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {editable ? (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(row)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100"
-                              >
-                                <Pencil className="h-3 w-3" />
-                                {L('Nilai', 'Rate')}
-                              </button>
-                            ) : (
-                              <span className="text-[11px] text-slate-300">-</span>
-                            )}
-                          </td>
-                        )}
                       </tr>
                     );
                   })}
 
-                  {/* Footer Totals Row: Total Mastering (Level 2 + Level 3) across ALL filtered operators */}
+                  {/* Footer Totals Row */}
                   <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
                     <td
                       colSpan={activeSection ? 2 : 3}
@@ -1013,10 +1154,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                         </td>
                       );
                     })}
-                    <td className="border-r border-slate-200 bg-slate-100 px-2.5 py-2.5 text-center text-[11px] font-extrabold text-slate-900">
+                    <td className="bg-slate-100 px-2.5 py-2.5 text-center text-[11px] font-extrabold text-slate-900">
                       {liveModel.summary.total_mastered_cells}
                     </td>
-                    {canEditAnyVisible && <td className="bg-slate-100" />}
                   </tr>
                 </tbody>
               </table>
@@ -1108,197 +1248,6 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           </>
         )}
       </div>
-
-      {/* ==================== POP-UP ESTAFET PENILAIAN SKILL OPERATOR (Portaled to body) ==================== */}
-      {editingRow &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-xs sm:p-5"
-            onClick={() => {
-              if (!savingModal) handleModalSaveAndClose();
-            }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="usg-modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-            >
-              {/* Navy USG Header + Relay Counter */}
-              <div className="bg-[#192344] px-5 pt-4 pb-3.5 text-white">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Award className="h-4 w-4 shrink-0 text-blue-300" />
-                      <h3 className="truncate text-sm font-extrabold">
-                        {L('Penilaian Skill Operator', 'Operator Skill Assessment')}
-                      </h3>
-                      {modalQueue.length > 1 && editingQueueIdx !== -1 && (
-                        <span className="rounded-full bg-blue-500/30 px-2.5 py-0.5 text-[11px] font-extrabold text-blue-100 ring-1 ring-blue-300/30">
-                          {editingQueueIdx + 1} / {modalQueue.length}
-                        </span>
-                      )}
-                      {modalSavedFlash && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
-                          <CheckCircle2 className="h-3 w-3" />
-                          {modalSavedFlash} tersimpan
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-200">
-                      <span className="text-sm font-extrabold text-white">{editingRow.name}</span>
-                      {editingRow.nik && (
-                        <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[10px]">
-                          {editingRow.nik}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 rounded bg-white/12 px-2 py-0.5 text-[10px] font-semibold">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: editingRow.section_color }}
-                        />
-                        {editingRow.section_name}
-                      </span>
-                      {editingRow.special_role && (
-                        <span className="rounded bg-indigo-400/25 px-2 py-0.5 text-[10px] font-bold text-indigo-100">
-                          {editingRow.special_role}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={savingModal}
-                    onClick={() => setEditingRow(null)}
-                    aria-label="Tutup pop-up penilaian skill"
-                    className="rounded-xl p-1.5 text-slate-300 transition hover:bg-white/15 hover:text-white disabled:opacity-40"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-
-                {/* Progress Bar */}
-                {modalQueue.length > 1 && editingQueueIdx !== -1 && (
-                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-400 to-emerald-400 transition-all duration-300"
-                      style={{
-                        width: `${Math.round(((editingQueueIdx + 1) / modalQueue.length) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* 7 Skills Direct 5-Level Picker */}
-              <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
-                {SKILL_DEFINITIONS.map((sk) => {
-                  const currentLvl = Number(modalSkills[sk.code] || 0);
-                  return (
-                    <div
-                      key={sk.code}
-                      className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <span className="text-xs font-bold text-slate-800">{sk.label}</span>
-                      <div className="grid grid-cols-5 gap-1.5 sm:flex sm:items-center">
-                        {SKILL_LEVELS.map((lv) => {
-                          const isActive = currentLvl === lv.level;
-                          return (
-                            <button
-                              key={lv.level}
-                              type="button"
-                              onClick={() => {
-                                setModalSkills((prev) => ({
-                                  ...prev,
-                                  [sk.code]: lv.level,
-                                }));
-                                setModalDirty(true);
-                                setModalSavedFlash('');
-                              }}
-                              title={lv.desc}
-                              className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-bold transition ${
-                                isActive
-                                  ? lv.activeBtnCls
-                                  : 'border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-slate-800'
-                              }`}
-                            >
-                              {lv.level === 0 && <span>-</span>}
-                              {lv.level === 1 && <span>1</span>}
-                              {lv.level === 2 && <span>2</span>}
-                              {lv.level === 3 && <Check className="h-3 w-3 stroke-[2.75]" />}
-                              {lv.level === 4 && <Star className="h-3 w-3 fill-current" />}
-                              <span className="hidden sm:inline">{L(lv.label, lv.labelEn)}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Modal Relay Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-3.5">
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={!hasPrevInQueue || savingModal}
-                    onClick={handleModalPrev}
-                    className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    {L('Sebelumnya', 'Prev')}
-                  </button>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    {L('Dikuasai:', 'Mastered:')}{' '}
-                    <strong className="text-emerald-700">
-                      {
-                        SKILL_DEFINITIONS.filter((sk) => Number(modalSkills[sk.code] || 0) >= 3)
-                          .length
-                      }
-                      /{SKILL_DEFINITIONS.length}
-                    </strong>
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={savingModal}
-                    onClick={handleModalSaveAndClose}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                    {modalDirty ? L('Simpan & Tutup', 'Save & Close') : L('Tutup', 'Close')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingModal}
-                    onClick={handleModalSaveAndNext}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
-                  >
-                    {savingModal ? (
-                      <span>{L('Menyimpan...', 'Saving...')}</span>
-                    ) : hasNextInQueue ? (
-                      <>
-                        <span>
-                          {modalDirty
-                            ? L('Simpan & Lanjut', 'Save & Next')
-                            : L('Operator Berikutnya', 'Next Operator')}
-                        </span>
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </>
-                    ) : (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>{L('Simpan & Selesai', 'Save & Finish')}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
 
       {/* ==================== PDF PREVIEW MODAL (Portaled to body) ==================== */}
       {pdfPreview &&
