@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class OperatorSkill extends Model
 {
     public const SKILL_DEFINITIONS = [
-        ['code' => 'preparation', 'label' => 'Preparation', 'short' => 'Prep'],
         ['code' => 'spreading', 'label' => 'Spreading', 'short' => 'Spreading'],
         ['code' => 'cutting', 'label' => 'Cutting', 'short' => 'Cutting'],
         ['code' => 'numbering', 'label' => 'Numbering', 'short' => 'Numbering'],
@@ -19,7 +18,6 @@ class OperatorSkill extends Model
     ];
 
     public const SKILL_CODES = [
-        'preparation',
         'spreading',
         'cutting',
         'numbering',

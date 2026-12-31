@@ -3,14 +3,16 @@ import { createPortal } from 'react-dom';
 import {
   Award,
   Check,
-  CheckCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
   FileSpreadsheet,
   FileText,
   Filter,
   Layers,
+  Pencil,
   Printer,
   RotateCcw,
   Save,
@@ -22,7 +24,6 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { useConfirm } from '../context/ConfirmContext';
 import { useLanguage } from '../context/LanguageContext';
 import { exportSkillMatrixExcel } from '../utils/exportSkillMatrixExcel';
 import {
@@ -30,20 +31,16 @@ import {
   downloadSkillMatrixPdf,
 } from '../utils/generateSkillMatrixPDF';
 
-const ATTENDANCE_SECTION_CODES = [
-  'preparation',
+// Only operator sections from Spreading through Spesial Proses (no Preparation, no Indirect Staff)
+const SKILL_MATRIX_SECTION_CODES = [
   'spreading',
   'cutting',
   'numbering',
   'fuse',
   'special_process',
-  'record',
 ];
 
-const INDIRECT_SECTION_CODES = ['record'];
-
 const SKILL_DEFINITIONS = [
-  { code: 'preparation', label: 'Preparation', short: 'Prep' },
   { code: 'spreading', label: 'Spreading', short: 'Spreading' },
   { code: 'cutting', label: 'Cutting', short: 'Cutting' },
   { code: 'numbering', label: 'Numbering', short: 'Numbering' },
@@ -53,24 +50,14 @@ const SKILL_DEFINITIONS = [
   { code: 'check_replace', label: 'Check & Replace', short: 'C&R' },
 ];
 
-// Primary skill code mapped to each section for 1-click quick-fill
-const PRIMARY_SKILL_BY_SECTION = {
-  preparation: 'preparation',
-  spreading: 'spreading',
-  cutting: 'cutting',
-  numbering: 'numbering',
-  fuse: 'fuse',
-  special_process: 'repinning',
-};
-
 const SKILL_LEVELS = [
   {
     level: 0,
     label: 'Belum',
     labelEn: 'None',
     desc: 'Belum menguasai',
-    btnCls: 'border-slate-200 bg-slate-50/70 text-slate-300 hover:border-slate-300 hover:text-slate-500',
-    viewCls: 'border-slate-100 bg-slate-50/50 text-slate-300',
+    cellCls: 'border-slate-100 bg-slate-50/70 text-slate-300',
+    activeBtnCls: 'border-slate-400 bg-slate-200 text-slate-800 shadow-2xs',
     pillCls: 'bg-slate-100 text-slate-500 border border-slate-200',
   },
   {
@@ -78,8 +65,8 @@ const SKILL_LEVELS = [
     label: 'Belajar',
     labelEn: 'Learning',
     desc: 'Level 1 — Tahap belajar / pendampingan',
-    btnCls: 'border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-200/80 shadow-2xs',
-    viewCls: 'border-amber-200 bg-amber-50 text-amber-800',
+    cellCls: 'border-amber-200 bg-amber-50 text-amber-800',
+    activeBtnCls: 'border-amber-400 bg-amber-100 text-amber-900 shadow-2xs',
     pillCls: 'bg-amber-100 text-amber-800 border border-amber-200',
   },
   {
@@ -87,8 +74,8 @@ const SKILL_LEVELS = [
     label: 'Menguasai',
     labelEn: 'Proficient',
     desc: 'Level 2 — Menguasai secara mandiri',
-    btnCls: 'border-emerald-300 bg-emerald-100 text-emerald-700 hover:bg-emerald-200/80 shadow-2xs',
-    viewCls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    cellCls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    activeBtnCls: 'border-emerald-500 bg-emerald-600 text-white shadow-xs',
     pillCls: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
   },
   {
@@ -96,11 +83,13 @@ const SKILL_LEVELS = [
     label: 'Mahir',
     labelEn: 'Expert',
     desc: 'Level 3 — Ahli & bisa melatih',
-    btnCls: 'border-[#2F5BE0] bg-[#2F5BE0] text-white hover:bg-blue-700 shadow-xs',
-    viewCls: 'border-[#2F5BE0] bg-[#2F5BE0] text-white',
+    cellCls: 'border-[#2F5BE0] bg-[#2F5BE0] text-white',
+    activeBtnCls: 'border-[#192344] bg-[#2F5BE0] text-white shadow-xs',
     pillCls: 'bg-[#2F5BE0] text-white border border-[#2F5BE0]',
   },
 ];
+
+const ROWS_PER_PAGE = 10;
 
 function specialRoleBadgeCls(role) {
   if (role === 'Trial Fuse') {
@@ -113,56 +102,55 @@ function specialRoleBadgeCls(role) {
 }
 
 export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyChange }) {
-  const { user, isAttendanceLeader, canManageAttendance } = useAuth();
+  const { user, isAdmin, isAttendanceLeader, canManageAttendance } = useAuth();
   const { L } = useLanguage();
-  const { confirm } = useConfirm();
 
-  const allAttendanceSections = useMemo(() => {
-    const filtered = sections.filter((s) => ATTENDANCE_SECTION_CODES.includes(s.code));
+  const matrixSections = useMemo(() => {
+    const filtered = sections.filter((s) => SKILL_MATRIX_SECTION_CODES.includes(s.code));
     return filtered.sort(
-      (a, b) => ATTENDANCE_SECTION_CODES.indexOf(a.code) - ATTENDANCE_SECTION_CODES.indexOf(b.code)
+      (a, b) => SKILL_MATRIX_SECTION_CODES.indexOf(a.code) - SKILL_MATRIX_SECTION_CODES.indexOf(b.code)
     );
   }, [sections]);
 
-  // Leader Absensi sees ONLY their own section; Admin / Manager / Guest can view All Teams or any section
-  const visibleSections = useMemo(() => {
-    if (isAttendanceLeader && user?.section_id) {
-      return allAttendanceSections.filter((s) => Number(s.id) === Number(user.section_id));
+  // Check if logged-in attendance_leader belongs to one of the 5 matrix sections (Spreading..Spesial Proses)
+  const leaderMatrixSection = useMemo(() => {
+    if (!isAttendanceLeader || !user?.section_id) return null;
+    return matrixSections.find((s) => Number(s.id) === Number(user.section_id)) || null;
+  }, [isAttendanceLeader, user?.section_id, matrixSections]);
+
+  // Leaders of Spreading..Spesial Proses are locked to their own section; everyone else can view All Teams or pick a section
+  const [selectedSectionId, setSelectedSectionId] = useState('all');
+
+  useEffect(() => {
+    if (leaderMatrixSection) {
+      setSelectedSectionId(Number(leaderMatrixSection.id));
+    } else if (
+      selectedSectionId !== 'all' &&
+      matrixSections.length > 0 &&
+      !matrixSections.some((s) => Number(s.id) === Number(selectedSectionId))
+    ) {
+      setSelectedSectionId('all');
     }
-    return allAttendanceSections;
-  }, [allAttendanceSections, isAttendanceLeader, user?.section_id]);
+  }, [leaderMatrixSection, matrixSections, selectedSectionId]);
 
-  const directSections = useMemo(
-    () =>
-      visibleSections.filter(
-        (s) => (s.staff_group || (INDIRECT_SECTION_CODES.includes(s.code) ? 'indirect' : 'direct')) === 'direct'
-      ),
-    [visibleSections]
-  );
-
-  const indirectSections = useMemo(
-    () =>
-      visibleSections.filter(
-        (s) => (s.staff_group || (INDIRECT_SECTION_CODES.includes(s.code) ? 'indirect' : 'direct')) === 'indirect'
-      ),
-    [visibleSections]
-  );
-
-  // 'all' for non-leaders by default (great for cross-section skill lookup), locked to own section for leaders
-  const [selectedSectionId, setSelectedSectionId] = useState(
-    isAttendanceLeader && user?.section_id ? Number(user.section_id) : 'all'
-  );
+  const activeSection = useMemo(() => {
+    if (selectedSectionId === 'all') return null;
+    return matrixSections.find((s) => Number(s.id) === Number(selectedSectionId)) || null;
+  }, [matrixSections, selectedSectionId]);
 
   const [matrixData, setMatrixData] = useState(null);
-  const [draftSkills, setDraftSkills] = useState({}); // { [operator_id]: { [skill_code]: 0..3 } }
-  const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
 
-  // Filter Cari Skill
+  // Filter Cari Skill & Pagination (max 10 rows per page)
   const [searchText, setSearchText] = useState('');
   const [filterSkill, setFilterSkill] = useState('');
   const [filterLevel, setFilterLevel] = useState('2'); // '1' | '2' | '3' | '0'
+  const [page, setPage] = useState(1);
+
+  // Pop-up Modal state for editing one operator's 7 skills directly
+  const [editingRow, setEditingRow] = useState(null); // operator row object
+  const [modalSkills, setModalSkills] = useState({}); // { [skill_code]: 0..3 }
+  const [savingModal, setSavingModal] = useState(false);
 
   // PDF Preview modal
   const [pdfPreview, setPdfPreview] = useState(null);
@@ -170,30 +158,11 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
+  // No unsaved table state since each pop-up saves directly
   useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
+    onDirtyChange?.(false);
+  }, [onDirtyChange]);
 
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const handleBeforeUnload = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [dirty]);
-
-  // Sync locked section for attendance_leader
-  useEffect(() => {
-    if (isAttendanceLeader && user?.section_id) {
-      setSelectedSectionId(Number(user.section_id));
-    }
-  }, [isAttendanceLeader, user?.section_id]);
-
-  // Clean up PDF blob URL
   useEffect(() => {
     return () => {
       if (pdfPreview?.blobUrl) {
@@ -202,26 +171,10 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     };
   }, [pdfPreview]);
 
-  const activeSection = useMemo(() => {
-    if (selectedSectionId === 'all') return null;
-    return visibleSections.find((s) => Number(s.id) === Number(selectedSectionId)) || null;
-  }, [visibleSections, selectedSectionId]);
-
-  const canEditActive = activeSection ? canManageAttendance(activeSection.id) : false;
-
-  const confirmDiscardIfDirty = async () => {
-    if (!dirty) return true;
-    return confirm({
-      title: L('Perubahan Belum Disimpan', 'Unsaved Changes'),
-      message: L(
-        'Perubahan matriks skill belum disimpan. Jika lanjut, perubahan yang belum disimpan akan hilang.',
-        'Your skill matrix changes have not been saved yet. Continuing will discard unsaved entries.'
-      ),
-      confirmText: L('Lanjut Tanpa Simpan', 'Continue Without Saving'),
-      cancelText: L('Tetap di Sini', 'Stay Here'),
-      tone: 'warning',
-    });
-  };
+  // Reset pagination to slide 1 whenever section or filters change
+  useEffect(() => {
+    setPage(1);
+  }, [selectedSectionId, searchText, filterSkill, filterLevel]);
 
   const fetchMatrix = useCallback(async () => {
     setLoading(true);
@@ -232,12 +185,6 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
       }
       const res = await api.get('/skill-matrix', { params });
       setMatrixData(res.data);
-      const nextDraft = {};
-      (res.data.rows || []).forEach((r) => {
-        nextDraft[r.operator_id] = { ...(r.skills || {}) };
-      });
-      setDraftSkills(nextDraft);
-      setDirty(false);
     } catch {
       setMatrixData(null);
     } finally {
@@ -249,92 +196,73 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     fetchMatrix();
   }, [fetchMatrix]);
 
-  const handleCycleSkill = (operatorId, skillCode) => {
+  const canEditRow = useCallback(
+    (row) => {
+      if (!row?.section_id) return false;
+      return canManageAttendance(row.section_id);
+    },
+    [canManageAttendance]
+  );
+
+  const canEditAnyVisible = isAdmin || Boolean(leaderMatrixSection);
+
+  const handleOpenEditModal = (row) => {
     if (!user) {
       setMsg('');
-      setErr(L('Harus login terlebih dahulu sebagai Leader Section untuk mengisi matriks skill.', 'Please sign in as a Section Leader to edit the skill matrix.'));
-      return;
-    }
-    if (!activeSection) {
-      setMsg('');
-      setErr(L('Pilih section tertentu terlebih dahulu untuk mengisi atau mengubah skill operator.', 'Select a specific section first to edit operator skills.'));
-      return;
-    }
-    if (!canEditActive) {
-      setMsg('');
       setErr(
-        `Akun Anda (${user.name}) hanya memiliki akses lihat. Hanya Leader ${activeSection.name} atau Admin yang dapat mengisi matriks skill.`
+        L(
+          'Harus login terlebih dahulu sebagai Leader Section untuk mengisi penilaian skill.',
+          'Please sign in as a Section Leader to assess operator skills.'
+        )
       );
       return;
     }
-
-    setDraftSkills((prev) => {
-      const curRow = prev[operatorId] || {};
-      const curLvl = Number(curRow[skillCode] || 0);
-      const nextLvl = (curLvl + 1) % 4; // 0 -> 1 -> 2 -> 3 -> 0
-      return {
-        ...prev,
-        [operatorId]: {
-          ...curRow,
-          [skillCode]: nextLvl,
-        },
-      };
-    });
-    setDirty(true);
+    if (!canEditRow(row)) {
+      setMsg('');
+      setErr(
+        `Akun Anda (${user.name}) hanya memiliki akses lihat. Hanya Leader ${row.section_name} atau Admin yang dapat menilai skill operator ini.`
+      );
+      return;
+    }
     setMsg('');
     setErr('');
-  };
-
-  const primarySkillCode = activeSection ? PRIMARY_SKILL_BY_SECTION[activeSection.code] || null : null;
-  const primarySkillLabel = primarySkillCode
-    ? SKILL_DEFINITIONS.find((s) => s.code === primarySkillCode)?.label
-    : null;
-
-  const handleQuickFillPrimarySkill = () => {
-    if (!canEditActive || !primarySkillCode || !matrixData?.rows?.length) return;
-    setDraftSkills((prev) => {
-      const next = { ...prev };
-      matrixData.rows.forEach((r) => {
-        const curRow = next[r.operator_id] || {};
-        if (!curRow[primarySkillCode]) {
-          next[r.operator_id] = {
-            ...curRow,
-            [primarySkillCode]: 2, // Menguasai
-          };
-        }
-      });
-      return next;
+    const initial = {};
+    SKILL_DEFINITIONS.forEach((sk) => {
+      initial[sk.code] = Number(row.skills?.[sk.code] || 0);
     });
-    setDirty(true);
-    setMsg('');
-    setErr('');
+    setModalSkills(initial);
+    setEditingRow(row);
   };
 
-  const handleSave = async () => {
-    if (!canEditActive || !activeSection || !matrixData?.rows?.length) return;
-    setSaving(true);
+  const handleSaveModal = async () => {
+    if (!editingRow) return;
+    setSavingModal(true);
     setMsg('');
     setErr('');
     try {
-      const entries = matrixData.rows.map((r) => ({
-        operator_id: r.operator_id,
-        skills: draftSkills[r.operator_id] || r.skills || {},
-      }));
       const res = await api.post('/skill-matrix', {
-        section_id: activeSection.id,
-        entries,
+        section_id: editingRow.section_id,
+        entries: [
+          {
+            operator_id: editingRow.operator_id,
+            skills: modalSkills,
+          },
+        ],
       });
-      setMsg(res.data.message);
-      setDirty(false);
-      fetchMatrix();
+      setMsg(
+        res.data?.message ||
+          `Penilaian skill ${editingRow.name} berhasil disimpan.`
+      );
+      setEditingRow(null);
+      await fetchMatrix();
     } catch (e) {
-      setErr(e.response?.data?.message || 'Gagal menyimpan matriks skill.');
+      setErr(e.response?.data?.message || 'Gagal menyimpan penilaian skill.');
     } finally {
-      setSaving(false);
+      setSavingModal(false);
     }
   };
 
-  // Compute live enriched & filtered rows from draftSkills
+  // Compute filtered rows & summary across ALL filtered rows (before 10-row pagination)
   const liveModel = useMemo(() => {
     const rawRows = matrixData?.rows || [];
     const q = searchText.trim().toLowerCase();
@@ -344,12 +272,12 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
       bySkill[sk.code] = { level_1: 0, level_2: 0, level_3: 0, mastered: 0 };
     });
 
-    const enriched = [];
+    const filtered = [];
     let multiSkillOps = 0;
     let totalMasteredCells = 0;
 
     rawRows.forEach((r) => {
-      const skMap = draftSkills[r.operator_id] || r.skills || {};
+      const skMap = r.skills || {};
       let masteredCount = 0;
       let learningCount = 0;
       let expertCount = 0;
@@ -364,13 +292,11 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         }
       });
 
-      // Text search filter
       if (q) {
         const hay = `${r.name || ''} ${r.nik || ''} ${r.special_role || ''} ${r.section_name || ''}`.toLowerCase();
         if (!hay.includes(q)) return;
       }
 
-      // Skill & level filter
       if (filterSkill) {
         const opLvl = Number(skMap[filterSkill] || 0);
         if (filterLevel === '0') {
@@ -396,9 +322,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         }
       });
 
-      enriched.push({
+      filtered.push({
         ...r,
-        no: enriched.length + 1,
+        no: filtered.length + 1,
         skills: skMap,
         mastered_count: masteredCount,
         learning_count: learningCount,
@@ -406,9 +332,9 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
       });
     });
 
-    const totalOps = enriched.length;
+    const totalOps = filtered.length;
     return {
-      rows: enriched,
+      rows: filtered,
       summary: {
         total_operators: totalOps,
         multi_skill_operators: multiSkillOps,
@@ -417,7 +343,25 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         by_skill: bySkill,
       },
     };
-  }, [matrixData, draftSkills, searchText, filterSkill, filterLevel]);
+  }, [matrixData, searchText, filterSkill, filterLevel]);
+
+  // Pagination (max 10 rows per page)
+  const totalPages = Math.max(1, Math.ceil(liveModel.rows.length / ROWS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * ROWS_PER_PAGE;
+  const paginatedRows = liveModel.rows.slice(startIdx, startIdx + ROWS_PER_PAGE);
+
+  const visiblePageNumbers = useMemo(() => {
+    const pages = [];
+    const maxButtons = 5;
+    let start = Math.max(1, safePage - 2);
+    let end = Math.min(totalPages, start + maxButtons - 1);
+    if (end - start + 1 < maxButtons) {
+      start = Math.max(1, end - maxButtons + 1);
+    }
+    for (let p = start; p <= end; p++) pages.push(p);
+    return pages;
+  }, [safePage, totalPages]);
 
   const filterNote = useMemo(() => {
     if (!filterSkill) return '';
@@ -469,67 +413,54 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
 
   return (
     <div className="space-y-4">
-      {/* Section Selector: Leaders see ONLY their own section; Admin/Manager/Guest can pick All Teams or any section */}
-      {isAttendanceLeader && activeSection ? (
+      {/* Section Selector: Only Spreading -> Spesial Proses (no Preparation, no Indirect Staff) */}
+      {leaderMatrixSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
             <span
               className="h-3 w-3 rounded-full"
-              style={{ backgroundColor: activeSection.color }}
+              style={{ backgroundColor: leaderMatrixSection.color }}
             />
             <p className="text-xs font-bold text-slate-900">
-              Section: {activeSection.name}
-              {activeSection.code === 'fuse' ? ' (Fuse + Loading)' : ''}
-              {activeSection.code === 'special_process' ? ' (Repinning + C&R)' : ''}
+              Section: {leaderMatrixSection.name}
+              {leaderMatrixSection.code === 'fuse' ? ' (Fuse + Loading)' : ''}
+              {leaderMatrixSection.code === 'special_process' ? ' (Repinning + C&R)' : ''}
             </p>
           </div>
           <span className="text-[11px] font-medium text-slate-500">
-            {L('Klik kotak skill untuk ubah level (Belum → Belajar → Menguasai → Mahir)', 'Click skill cells to cycle level (None → Learning → Proficient → Expert)')}
+            {L(
+              'Klik baris operator atau tombol Nilai untuk mengisi skill',
+              'Click an operator row or Assess button to rate skills'
+            )}
           </span>
         </div>
       ) : (
-        <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  if (selectedSectionId !== 'all' && !(await confirmDiscardIfDirty())) return;
-                  setSelectedSectionId('all');
-                  setMsg('');
-                  setErr('');
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                  selectedSectionId === 'all'
-                    ? 'bg-[#2F5BE0] text-white shadow-xs'
-                    : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300 hover:bg-white'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                {L('Semua Tim', 'All Teams')}
-              </button>
-              <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                • Direct Staff
-              </span>
-            </div>
-            {user?.role === 'admin' && selectedSectionId === 'all' && (
-              <span className="text-[11px] text-slate-400">
-                {L('Pilih section untuk edit skill', 'Select a section to edit skills')}
-              </span>
-            )}
-          </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSectionId('all');
+                setMsg('');
+                setErr('');
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                selectedSectionId === 'all'
+                  ? 'bg-[#2F5BE0] text-white shadow-xs'
+                  : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300 hover:bg-white'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {L('Semua Tim', 'All Teams')}
+            </button>
 
-          <div className="flex flex-wrap gap-1.5">
-            {directSections.map((sec) => {
+            {matrixSections.map((sec) => {
               const isSelected = Number(selectedSectionId) === Number(sec.id);
               return (
                 <button
                   key={sec.id}
                   type="button"
-                  onClick={async () => {
-                    if (Number(selectedSectionId) !== Number(sec.id) && !(await confirmDiscardIfDirty())) {
-                      return;
-                    }
+                  onClick={() => {
                     setSelectedSectionId(sec.id);
                     setMsg('');
                     setErr('');
@@ -567,44 +498,6 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
               );
             })}
           </div>
-
-          {indirectSections.length > 0 && (
-            <div className="border-t border-slate-100 pt-3">
-              <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                Indirect Staff
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {indirectSections.map((sec) => {
-                  const isSelected = Number(selectedSectionId) === Number(sec.id);
-                  return (
-                    <button
-                      key={sec.id}
-                      type="button"
-                      onClick={async () => {
-                        if (Number(selectedSectionId) !== Number(sec.id) && !(await confirmDiscardIfDirty())) {
-                          return;
-                        }
-                        setSelectedSectionId(sec.id);
-                        setMsg('');
-                        setErr('');
-                      }}
-                      style={isSelected ? { backgroundColor: sec.color } : undefined}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                        isSelected
-                          ? 'text-white shadow-xs'
-                          : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-indigo-300 hover:bg-white'
-                      }`}
-                    >
-                      {!isSelected && (
-                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: sec.color }} />
-                      )}
-                      <span>{sec.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -644,7 +537,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
             <span className="text-xs font-semibold text-slate-400">{L('Org', 'Pax')}</span>
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">
-            {activeSection ? `Section ${activeSection.name}` : L('Seluruh Tim Cutting', 'All Cutting Teams')}
+            {activeSection ? `Section ${activeSection.name}` : 'Spreading – Spesial Proses'}
           </p>
         </div>
 
@@ -669,7 +562,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           </p>
           <p className="mt-1 text-2xl font-extrabold text-[#2F5BE0]">
             {liveModel.summary.avg_mastered_skills}{' '}
-            <span className="text-xs font-semibold text-blue-400">/ 8</span>
+            <span className="text-xs font-semibold text-blue-400">/ {SKILL_DEFINITIONS.length}</span>
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">
             {L('Level Menguasai & Mahir', 'Proficient & Expert levels')}
@@ -684,14 +577,12 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
             {liveModel.summary.total_mastered_cells}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">
-            {dirty
-              ? L('Ada perubahan belum disimpan', 'Unsaved changes')
-              : L('Tersinkron ke database', 'Synced to database')}
+            {L('Tersinkron ke database', 'Synced to database')}
           </p>
         </div>
       </div>
 
-      {/* Filter Cari Skill + Action Toolbar */}
+      {/* Filter Cari Skill + Export Toolbar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs xl:flex-row xl:items-center xl:justify-between">
         {/* Left: Search & Skill Filter */}
         <div className="flex flex-wrap items-center gap-2">
@@ -706,7 +597,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div className="relative">
               <Filter className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <select
@@ -758,41 +649,8 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           </div>
         </div>
 
-        {/* Right: Save / Quick-fill + PDF/Excel Exports */}
+        {/* Right: PDF / Excel Exports */}
         <div className="flex flex-wrap items-center gap-2">
-          {canEditActive && (matrixData?.rows?.length || 0) > 0 && (
-            <>
-              {primarySkillLabel && (
-                <button
-                  type="button"
-                  onClick={handleQuickFillPrimarySkill}
-                  title={`Tandai semua operator kosong sebagai Menguasai ${primarySkillLabel}`}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                >
-                  <CheckCheck className="h-3.5 w-3.5" />
-                  {L(`Isi ${primarySkillLabel} (✓)`, `Fill ${primarySkillLabel} (✓)`)}
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSave}
-                title={dirty ? L('Ada perubahan belum disimpan', 'Unsaved changes') : undefined}
-                className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
-              >
-                {dirty && !saving && (
-                  <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                    <span className="relative inline-flex h-3 w-3 rounded-full bg-rose-500 ring-2 ring-white" />
-                  </span>
-                )}
-                <Save className="h-3.5 w-3.5" />
-                {saving ? L('Menyimpan...', 'Saving...') : L('Simpan Skill', 'Save Skills')}
-              </button>
-            </>
-          )}
-
           <button
             type="button"
             disabled={!liveModel.rows.length}
@@ -825,7 +683,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         </div>
       </div>
 
-      {/* Main Skill Matrix Table */}
+      {/* Main Skill Matrix Table (Max 10 rows per slide) */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
           <div>
@@ -872,153 +730,396 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600">
-                  <th className="sticky left-0 z-10 w-11 border-r border-slate-200 bg-slate-50 px-2.5 py-3 text-center">
-                    No
-                  </th>
-                  <th className="sticky left-11 z-10 min-w-[195px] border-r border-slate-200 bg-slate-50 px-3.5 py-3">
-                    {L('Nama Operator', 'Operator Name')}
-                  </th>
-                  {!activeSection && (
-                    <th className="min-w-[115px] border-r border-slate-200 px-3 py-3">
-                      {L('Tim', 'Team')}
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600">
+                    <th className="sticky left-0 z-10 w-11 border-r border-slate-200 bg-slate-50 px-2.5 py-3 text-center">
+                      No
                     </th>
-                  )}
-                  {SKILL_DEFINITIONS.map((sk) => {
-                    const isFilteredCol = filterSkill === sk.code;
-                    return (
-                      <th
-                        key={sk.code}
-                        onClick={() =>
-                          setFilterSkill((prev) => (prev === sk.code ? '' : sk.code))
-                        }
-                        title={L(`Klik untuk filter skill ${sk.label}`, `Click to filter by ${sk.label}`)}
-                        className={`min-w-[88px] cursor-pointer border-r border-slate-200 px-2 py-3 text-center transition hover:bg-blue-50 ${
-                          isFilteredCol ? 'bg-blue-50 text-[#2F5BE0]' : ''
-                        }`}
-                      >
-                        <div>{sk.label}</div>
-                      </th>
-                    );
-                  })}
-                  <th className="w-16 bg-slate-100 px-2.5 py-3 text-center font-extrabold text-slate-700">
-                    Total
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {liveModel.rows.map((row) => (
-                  <tr key={row.operator_id} className="hover:bg-slate-50/70">
-                    <td className="sticky left-0 z-10 border-r border-slate-100 bg-white px-2.5 py-2 text-center font-semibold text-slate-500">
-                      {row.no}
-                    </td>
-                    <td className="sticky left-11 z-10 border-r border-slate-100 bg-white px-3.5 py-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-slate-800">{row.name}</span>
-                        {row.special_role && (
-                          <span
-                            className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold ${specialRoleBadgeCls(row.special_role)}`}
-                          >
-                            {row.special_role}
-                          </span>
-                        )}
-                      </div>
-                      {row.nik && (
-                        <div className="font-mono text-[10px] text-slate-400">
-                          {row.nik}
-                        </div>
-                      )}
-                    </td>
+                    <th className="sticky left-11 z-10 min-w-[195px] border-r border-slate-200 bg-slate-50 px-3.5 py-3">
+                      {L('Nama Operator', 'Operator Name')}
+                    </th>
                     {!activeSection && (
-                      <td className="border-r border-slate-100 px-3 py-2 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ backgroundColor: row.section_color }}
-                          />
-                          {row.section_name}
-                        </span>
-                      </td>
+                      <th className="min-w-[115px] border-r border-slate-200 px-3 py-3">
+                        {L('Tim', 'Team')}
+                      </th>
                     )}
                     {SKILL_DEFINITIONS.map((sk) => {
-                      const lvl = Number(row.skills?.[sk.code] || 0);
-                      const meta = SKILL_LEVELS[lvl] || SKILL_LEVELS[0];
                       const isFilteredCol = filterSkill === sk.code;
+                      return (
+                        <th
+                          key={sk.code}
+                          onClick={() =>
+                            setFilterSkill((prev) => (prev === sk.code ? '' : sk.code))
+                          }
+                          title={L(`Klik untuk filter skill ${sk.label}`, `Click to filter by ${sk.label}`)}
+                          className={`min-w-[88px] cursor-pointer border-r border-slate-200 px-2 py-3 text-center transition hover:bg-blue-50 ${
+                            isFilteredCol ? 'bg-blue-50 text-[#2F5BE0]' : ''
+                          }`}
+                        >
+                          <div>{sk.label}</div>
+                        </th>
+                      );
+                    })}
+                    <th className="w-16 border-r border-slate-200 bg-slate-100 px-2.5 py-3 text-center font-extrabold text-slate-700">
+                      Total
+                    </th>
+                    {canEditAnyVisible && (
+                      <th className="w-24 bg-slate-50 px-2.5 py-3 text-center">
+                        {L('Aksi', 'Action')}
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {paginatedRows.map((row) => {
+                    const editable = canEditRow(row);
+                    return (
+                      <tr
+                        key={row.operator_id}
+                        onClick={editable ? () => handleOpenEditModal(row) : undefined}
+                        className={
+                          editable
+                            ? 'cursor-pointer transition hover:bg-blue-50/40'
+                            : 'hover:bg-slate-50/70'
+                        }
+                      >
+                        <td className="sticky left-0 z-10 border-r border-slate-100 bg-white px-2.5 py-2 text-center font-semibold text-slate-500">
+                          {row.no}
+                        </td>
+                        <td className="sticky left-11 z-10 border-r border-slate-100 bg-white px-3.5 py-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-slate-800">{row.name}</span>
+                            {row.special_role && (
+                              <span
+                                className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold ${specialRoleBadgeCls(row.special_role)}`}
+                              >
+                                {row.special_role}
+                              </span>
+                            )}
+                          </div>
+                          {row.nik && (
+                            <div className="font-mono text-[10px] text-slate-400">
+                              {row.nik}
+                            </div>
+                          )}
+                        </td>
+                        {!activeSection && (
+                          <td className="border-r border-slate-100 px-3 py-2 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: row.section_color }}
+                              />
+                              {row.section_name}
+                            </span>
+                          </td>
+                        )}
+                        {SKILL_DEFINITIONS.map((sk) => {
+                          const lvl = Number(row.skills?.[sk.code] || 0);
+                          const meta = SKILL_LEVELS[lvl] || SKILL_LEVELS[0];
+                          const isFilteredCol = filterSkill === sk.code;
+                          return (
+                            <td
+                              key={sk.code}
+                              className={`border-r border-slate-100 px-1.5 py-2 text-center ${
+                                isFilteredCol ? 'bg-blue-50/35' : ''
+                              }`}
+                            >
+                              <span
+                                title={`${sk.label}: ${meta.label}`}
+                                className={`mx-auto inline-flex h-7 w-12 items-center justify-center rounded-lg border text-[11px] font-bold ${meta.cellCls}`}
+                              >
+                                {renderLevelSymbol(lvl)}
+                              </span>
+                            </td>
+                          );
+                        })}
+                        <td className="border-r border-slate-100 bg-slate-50/70 px-2.5 py-2 text-center font-extrabold text-slate-800">
+                          <span
+                            className={
+                              row.mastered_count >= 2
+                                ? 'text-emerald-700'
+                                : row.mastered_count === 1
+                                  ? 'text-slate-800'
+                                  : 'text-slate-300'
+                            }
+                          >
+                            {row.mastered_count}/{SKILL_DEFINITIONS.length}
+                          </span>
+                        </td>
+                        {canEditAnyVisible && (
+                          <td
+                            className="px-2.5 py-2 text-center"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {editable ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(row)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                {L('Nilai', 'Rate')}
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-300">-</span>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+
+                  {/* Footer Totals Row: Total Mastering (Level 2 + Level 3) across ALL filtered operators */}
+                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
+                    <td
+                      colSpan={activeSection ? 2 : 3}
+                      className="sticky left-0 z-10 border-r border-slate-200 bg-slate-100 px-3.5 py-2.5 text-center text-[10px] tracking-wide text-slate-700 uppercase"
+                    >
+                      {L('Total Menguasai (✓ & ★)', 'Total Proficient (✓ & ★)')}
+                    </td>
+                    {SKILL_DEFINITIONS.map((sk) => {
+                      const cnt = Number(liveModel.summary.by_skill?.[sk.code]?.mastered || 0);
                       return (
                         <td
                           key={sk.code}
-                          className={`border-r border-slate-100 px-1.5 py-2 text-center ${
-                            isFilteredCol ? 'bg-blue-50/35' : ''
-                          }`}
+                          className="border-r border-slate-200 bg-emerald-50/60 px-2 py-2.5 text-center text-[11px] font-extrabold text-emerald-700"
                         >
-                          <button
-                            type="button"
-                            onClick={() => handleCycleSkill(row.operator_id, sk.code)}
-                            title={
-                              canEditActive
-                                ? `${sk.label}: ${meta.label} — klik untuk ganti level`
-                                : `${sk.label}: ${meta.label}`
-                            }
-                            className={`mx-auto inline-flex h-8 w-14 items-center justify-center gap-1 rounded-lg border text-[11px] font-bold transition ${
-                              canEditActive
-                                ? `cursor-pointer active:scale-95 ${meta.btnCls}`
-                                : `cursor-default ${meta.viewCls}`
-                            }`}
-                          >
-                            {renderLevelSymbol(lvl)}
-                          </button>
+                          {cnt}{' '}
+                          <span className="text-[10px] font-semibold opacity-75">
+                            {L('Org', 'Pax')}
+                          </span>
                         </td>
                       );
                     })}
-                    <td className="bg-slate-50/70 px-2.5 py-2 text-center font-extrabold text-slate-800">
-                      <span
-                        className={
-                          row.mastered_count >= 2
-                            ? 'text-emerald-700'
-                            : row.mastered_count === 1
-                              ? 'text-slate-800'
-                              : 'text-slate-300'
-                        }
-                      >
-                        {row.mastered_count}/8
-                      </span>
+                    <td className="border-r border-slate-200 bg-slate-100 px-2.5 py-2.5 text-center text-[11px] font-extrabold text-slate-900">
+                      {liveModel.summary.total_mastered_cells}
                     </td>
+                    {canEditAnyVisible && <td className="bg-slate-100" />}
                   </tr>
-                ))}
+                </tbody>
+              </table>
+            </div>
 
-                {/* Footer Totals Row: Total Mastering (Level 2 + Level 3) per Skill */}
-                <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
-                  <td
-                    colSpan={activeSection ? 2 : 3}
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-100 px-3.5 py-2.5 text-center text-[10px] tracking-wide text-slate-700 uppercase"
+            {/* Pagination Bar (Max 10 rows per slide) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-xs text-slate-500">
+              <span>
+                {L('Menampilkan', 'Showing')}{' '}
+                <strong className="text-slate-800">
+                  {startIdx + 1}–{Math.min(startIdx + ROWS_PER_PAGE, liveModel.rows.length)}
+                </strong>{' '}
+                {L('dari', 'of')}{' '}
+                <strong className="text-slate-800">{liveModel.rows.length}</strong>{' '}
+                {L('operator', 'operators')}
+              </span>
+
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    aria-label="Halaman sebelumnya"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {L('Total Menguasai (✓ & ★)', 'Total Proficient (✓ & ★)')}
-                  </td>
-                  {SKILL_DEFINITIONS.map((sk) => {
-                    const cnt = Number(liveModel.summary.by_skill?.[sk.code]?.mastered || 0);
-                    return (
-                      <td
-                        key={sk.code}
-                        className="border-r border-slate-200 bg-emerald-50/60 px-2 py-2.5 text-center text-[11px] font-extrabold text-emerald-700"
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">{L('Sebelumnya', 'Prev')}</span>
+                  </button>
+
+                  {visiblePageNumbers[0] > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setPage(1)}
+                        className="h-8 min-w-[32px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                       >
-                        {cnt} <span className="text-[10px] font-semibold opacity-75">{L('Org', 'Pax')}</span>
-                      </td>
-                    );
-                  })}
-                  <td className="bg-slate-100 px-2.5 py-2.5 text-center text-[11px] font-extrabold text-slate-900">
-                    {liveModel.summary.total_mastered_cells}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                        1
+                      </button>
+                      {visiblePageNumbers[0] > 2 && (
+                        <span className="px-1 text-slate-400">…</span>
+                      )}
+                    </>
+                  )}
+
+                  {visiblePageNumbers.map((pNum) => (
+                    <button
+                      key={pNum}
+                      type="button"
+                      onClick={() => setPage(pNum)}
+                      className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition ${
+                        pNum === safePage
+                          ? 'bg-[#2F5BE0] text-white shadow-xs'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {pNum}
+                    </button>
+                  ))}
+
+                  {visiblePageNumbers[visiblePageNumbers.length - 1] < totalPages && (
+                    <>
+                      {visiblePageNumbers[visiblePageNumbers.length - 1] < totalPages - 1 && (
+                        <span className="px-1 text-slate-400">…</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPage(totalPages)}
+                        className="h-8 min-w-[32px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                      >
+                        {totalPages}
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    aria-label="Halaman berikutnya"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <span className="hidden sm:inline">{L('Selanjutnya', 'Next')}</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
 
-      {/* PDF PREVIEW MODAL (Portaled to body) */}
+      {/* ==================== POP-UP PENILAIAN SKILL OPERATOR (Portaled to body) ==================== */}
+      {editingRow &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-xs sm:p-5"
+            onClick={() => {
+              if (!savingModal) setEditingRow(null);
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="usg-modal-in flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            >
+              {/* Navy USG Header */}
+              <div className="flex items-start justify-between gap-3 bg-[#192344] px-5 py-4 text-white">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Award className="h-4 w-4 shrink-0 text-blue-300" />
+                    <h3 className="truncate text-sm font-extrabold">
+                      {L('Penilaian Skill Operator', 'Operator Skill Assessment')}
+                    </h3>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-200">
+                    <span className="font-bold text-white">{editingRow.name}</span>
+                    {editingRow.nik && (
+                      <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[10px]">
+                        {editingRow.nik}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 rounded bg-white/12 px-2 py-0.5 text-[10px] font-semibold">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: editingRow.section_color }}
+                      />
+                      {editingRow.section_name}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingModal}
+                  onClick={() => setEditingRow(null)}
+                  aria-label="Tutup pop-up penilaian skill"
+                  className="rounded-xl p-1.5 text-slate-300 transition hover:bg-white/15 hover:text-white disabled:opacity-40"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* 7 Skills Direct Level Picker */}
+              <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
+                {SKILL_DEFINITIONS.map((sk) => {
+                  const currentLvl = Number(modalSkills[sk.code] || 0);
+                  return (
+                    <div
+                      key={sk.code}
+                      className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <span className="text-xs font-bold text-slate-800">{sk.label}</span>
+                      <div className="grid grid-cols-4 gap-1.5 sm:flex sm:items-center">
+                        {SKILL_LEVELS.map((lv) => {
+                          const isActive = currentLvl === lv.level;
+                          return (
+                            <button
+                              key={lv.level}
+                              type="button"
+                              onClick={() =>
+                                setModalSkills((prev) => ({
+                                  ...prev,
+                                  [sk.code]: lv.level,
+                                }))
+                              }
+                              className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                                isActive
+                                  ? lv.activeBtnCls
+                                  : 'border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-slate-800'
+                              }`}
+                            >
+                              {lv.level === 0 && <span>-</span>}
+                              {lv.level === 1 && <span>1</span>}
+                              {lv.level === 2 && <Check className="h-3 w-3 stroke-[2.75]" />}
+                              {lv.level === 3 && <Star className="h-3 w-3 fill-current" />}
+                              <span>{L(lv.label, lv.labelEn)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-3.5">
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {L('Dikuasai:', 'Mastered:')}{' '}
+                  <strong className="text-emerald-700">
+                    {
+                      SKILL_DEFINITIONS.filter((sk) => Number(modalSkills[sk.code] || 0) >= 2).length
+                    }
+                    /{SKILL_DEFINITIONS.length}
+                  </strong>
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingModal}
+                    onClick={() => setEditingRow(null)}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                  >
+                    {L('Batal', 'Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingModal}
+                    onClick={handleSaveModal}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingModal ? L('Menyimpan...', 'Saving...') : L('Simpan Skill', 'Save Skills')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ==================== PDF PREVIEW MODAL (Portaled to body) ==================== */}
       {pdfPreview &&
         createPortal(
           <div

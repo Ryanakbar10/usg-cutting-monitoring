@@ -13,14 +13,22 @@ use Illuminate\Support\Facades\Schema;
 
 class SkillMatrixController extends Controller
 {
+    public const MATRIX_SECTION_CODES = [
+        'spreading',
+        'cutting',
+        'numbering',
+        'fuse',
+        'special_process',
+    ];
+
     public function index(Request $request): JsonResponse
     {
         $sectionId = $request->filled('section_id') ? (int) $request->query('section_id') : null;
         $skillCodeFilter = $request->filled('skill_code') ? trim((string) $request->query('skill_code')) : null;
         $minLevelParam = $request->query('min_level');
 
-        $codeOrder = array_flip(Section::ATTENDANCE_CODES);
-        $attendanceSections = Section::whereIn('code', Section::ATTENDANCE_CODES)
+        $codeOrder = array_flip(self::MATRIX_SECTION_CODES);
+        $attendanceSections = Section::whereIn('code', self::MATRIX_SECTION_CODES)
             ->get()
             ->sortBy(fn (Section $s) => $codeOrder[$s->code] ?? 99)
             ->values();
@@ -29,10 +37,7 @@ class SkillMatrixController extends Controller
         $activeSection = $sectionId ? $sectionLookup->get($sectionId) : null;
 
         if ($sectionId && ! $activeSection) {
-            $activeSection = Section::find($sectionId);
-            if (! $activeSection) {
-                return response()->json(['message' => 'Section tidak ditemukan.'], 404);
-            }
+            return response()->json(['message' => 'Section ini tidak termasuk dalam Matriks Skill (Spreading s/d Spesial Proses).'], 404);
         }
 
         $sectionIds = $activeSection
