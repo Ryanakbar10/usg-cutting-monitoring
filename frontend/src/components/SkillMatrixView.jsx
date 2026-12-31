@@ -156,9 +156,12 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
   const [filterLevel, setFilterLevel] = useState('3'); // '1' | '2' | '3' | '4' | '0'
   const [page, setPage] = useState(1);
 
-  // Pop-up Modal state for editing one operator's 7 skills directly
-  const [editingRow, setEditingRow] = useState(null); // operator row object
-  const [modalSkills, setModalSkills] = useState({}); // { [skill_code]: 0..3 }
+  // Pop-up Estafet state for assessing operators continuously (Previous / Save & Next)
+  const [editingRow, setEditingRow] = useState(null); // current operator row object
+  const [modalQueue, setModalQueue] = useState([]); // snapshotted editable operator_ids in order
+  const [modalSkills, setModalSkills] = useState({}); // { [skill_code]: 0..4 }
+  const [modalDirty, setModalDirty] = useState(false);
+  const [modalSavedFlash, setModalSavedFlash] = useState('');
   const [savingModal, setSavingModal] = useState(false);
 
   // PDF Preview modal
@@ -215,7 +218,17 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
 
   const canEditAnyVisible = isAdmin || Boolean(leaderMatrixSection);
 
-  const handleOpenEditModal = (row) => {
+  const loadRowIntoModal = useCallback((row) => {
+    const initial = {};
+    SKILL_DEFINITIONS.forEach((sk) => {
+      initial[sk.code] = Number(row.skills?.[sk.code] || 0);
+    });
+    setModalSkills(initial);
+    setModalDirty(false);
+    setEditingRow(row);
+  }, []);
+
+  const handleOpenEditModal = (row, queueRows = null) => {
     if (!user) {
       setMsg('');
       setErr(
@@ -235,39 +248,107 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     }
     setMsg('');
     setErr('');
-    const initial = {};
-    SKILL_DEFINITIONS.forEach((sk) => {
-      initial[sk.code] = Number(row.skills?.[sk.code] || 0);
-    });
-    setModalSkills(initial);
-    setEditingRow(row);
+    setModalSavedFlash('');
+    const sourceRows = queueRows || liveModel.rows;
+    const editableIds = sourceRows.filter((r) => canEditRow(r)).map((r) => r.operator_id);
+    setModalQueue(editableIds.includes(row.operator_id) ? editableIds : [row.operator_id]);
+    loadRowIntoModal(row);
   };
 
-  const handleSaveModal = async () => {
-    if (!editingRow) return;
+  const persistCurrentModalRow = async () => {
+    if (!editingRow) return true;
+    if (!modalDirty) return true;
+
     setSavingModal(true);
-    setMsg('');
     setErr('');
     try {
-      const res = await api.post('/skill-matrix', {
+      const savedMap = { ...modalSkills };
+      await api.post('/skill-matrix', {
         section_id: editingRow.section_id,
         entries: [
           {
             operator_id: editingRow.operator_id,
-            skills: modalSkills,
+            skills: savedMap,
           },
         ],
       });
-      setMsg(
-        res.data?.message ||
-          `Penilaian skill ${editingRow.name} berhasil disimpan.`
-      );
-      setEditingRow(null);
-      await fetchMatrix();
+
+      // Update local matrixData immediately so table updates smoothly with zero reload flash
+      setMatrixData((prev) => {
+        if (!prev?.rows) return prev;
+        return {
+          ...prev,
+          rows: prev.rows.map((r) =>
+            r.operator_id === editingRow.operator_id
+              ? { ...r, skills: savedMap }
+              : r
+          ),
+        };
+      });
+      setModalDirty(false);
+      return true;
     } catch (e) {
       setErr(e.response?.data?.message || 'Gagal menyimpan penilaian skill.');
+      return false;
     } finally {
       setSavingModal(false);
+    }
+  };
+
+  const editingQueueIdx = editingRow ? modalQueue.indexOf(editingRow.operator_id) : -1;
+  const hasPrevInQueue = editingQueueIdx > 0;
+  const hasNextInQueue = editingQueueIdx !== -1 && editingQueueIdx < modalQueue.length - 1;
+
+  const navigateModalToIndex = (targetIdx, flashName = '') => {
+    const targetOpId = modalQueue[targetIdx];
+    const targetRow = (matrixData?.rows || []).find((r) => r.operator_id === targetOpId);
+    if (!targetRow) {
+      setEditingRow(null);
+      return;
+    }
+    loadRowIntoModal(targetRow);
+    setModalSavedFlash(flashName);
+    // Keep background pagination slide synced with current operator
+    const liveIdx = liveModel.rows.findIndex((r) => r.operator_id === targetOpId);
+    if (liveIdx !== -1) {
+      setPage(Math.floor(liveIdx / ROWS_PER_PAGE) + 1);
+    }
+  };
+
+  const handleModalPrev = async () => {
+    if (!hasPrevInQueue || savingModal) return;
+    const prevName = modalDirty ? editingRow?.name : '';
+    const ok = await persistCurrentModalRow();
+    if (!ok) return;
+    navigateModalToIndex(editingQueueIdx - 1, prevName);
+  };
+
+  const handleModalSaveAndNext = async () => {
+    if (!editingRow || savingModal) return;
+    const curName = editingRow.name;
+    const wasDirty = modalDirty;
+    const ok = await persistCurrentModalRow();
+    if (!ok) return;
+
+    if (hasNextInQueue) {
+      navigateModalToIndex(editingQueueIdx + 1, wasDirty ? curName : '');
+    } else {
+      setEditingRow(null);
+      setModalSavedFlash('');
+      setMsg(L('Penilaian skill selesai disimpan.', 'Skill assessment saved.'));
+    }
+  };
+
+  const handleModalSaveAndClose = async () => {
+    if (!editingRow || savingModal) return;
+    const curName = editingRow.name;
+    const wasDirty = modalDirty;
+    const ok = await persistCurrentModalRow();
+    if (!ok) return;
+    setEditingRow(null);
+    setModalSavedFlash('');
+    if (wasDirty) {
+      setMsg(`Penilaian skill ${curName} berhasil disimpan.`);
     }
   };
 
@@ -662,8 +743,24 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           </div>
         </div>
 
-        {/* Right: PDF / Excel Exports */}
+        {/* Right: Quick Relay Start + PDF / Excel Exports */}
         <div className="flex flex-wrap items-center gap-2">
+          {canEditAnyVisible && liveModel.rows.some((r) => canEditRow(r)) && (
+            <button
+              type="button"
+              onClick={() => {
+                const firstEditable =
+                  paginatedRows.find((r) => canEditRow(r)) ||
+                  liveModel.rows.find((r) => canEditRow(r));
+                if (firstEditable) handleOpenEditModal(firstEditable, liveModel.rows);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {L('Mulai Nilai Estafet', 'Start Relay Rating')}
+            </button>
+          )}
+
           <button
             type="button"
             disabled={!liveModel.rows.length}
@@ -1012,56 +1109,86 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
         )}
       </div>
 
-      {/* ==================== POP-UP PENILAIAN SKILL OPERATOR (Portaled to body) ==================== */}
+      {/* ==================== POP-UP ESTAFET PENILAIAN SKILL OPERATOR (Portaled to body) ==================== */}
       {editingRow &&
         createPortal(
           <div
             className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-xs sm:p-5"
             onClick={() => {
-              if (!savingModal) setEditingRow(null);
+              if (!savingModal) handleModalSaveAndClose();
             }}
           >
             <div
               onClick={(e) => e.stopPropagation()}
               className="usg-modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
             >
-              {/* Navy USG Header */}
-              <div className="flex items-start justify-between gap-3 bg-[#192344] px-5 py-4 text-white">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Award className="h-4 w-4 shrink-0 text-blue-300" />
-                    <h3 className="truncate text-sm font-extrabold">
-                      {L('Penilaian Skill Operator', 'Operator Skill Assessment')}
-                    </h3>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-200">
-                    <span className="font-bold text-white">{editingRow.name}</span>
-                    {editingRow.nik && (
-                      <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[10px]">
-                        {editingRow.nik}
+              {/* Navy USG Header + Relay Counter */}
+              <div className="bg-[#192344] px-5 pt-4 pb-3.5 text-white">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Award className="h-4 w-4 shrink-0 text-blue-300" />
+                      <h3 className="truncate text-sm font-extrabold">
+                        {L('Penilaian Skill Operator', 'Operator Skill Assessment')}
+                      </h3>
+                      {modalQueue.length > 1 && editingQueueIdx !== -1 && (
+                        <span className="rounded-full bg-blue-500/30 px-2.5 py-0.5 text-[11px] font-extrabold text-blue-100 ring-1 ring-blue-300/30">
+                          {editingQueueIdx + 1} / {modalQueue.length}
+                        </span>
+                      )}
+                      {modalSavedFlash && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {modalSavedFlash} tersimpan
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-200">
+                      <span className="text-sm font-extrabold text-white">{editingRow.name}</span>
+                      {editingRow.nik && (
+                        <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[10px]">
+                          {editingRow.nik}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 rounded bg-white/12 px-2 py-0.5 text-[10px] font-semibold">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: editingRow.section_color }}
+                        />
+                        {editingRow.section_name}
                       </span>
-                    )}
-                    <span className="inline-flex items-center gap-1 rounded bg-white/12 px-2 py-0.5 text-[10px] font-semibold">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: editingRow.section_color }}
-                      />
-                      {editingRow.section_name}
-                    </span>
+                      {editingRow.special_role && (
+                        <span className="rounded bg-indigo-400/25 px-2 py-0.5 text-[10px] font-bold text-indigo-100">
+                          {editingRow.special_role}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    disabled={savingModal}
+                    onClick={() => setEditingRow(null)}
+                    aria-label="Tutup pop-up penilaian skill"
+                    className="rounded-xl p-1.5 text-slate-300 transition hover:bg-white/15 hover:text-white disabled:opacity-40"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={savingModal}
-                  onClick={() => setEditingRow(null)}
-                  aria-label="Tutup pop-up penilaian skill"
-                  className="rounded-xl p-1.5 text-slate-300 transition hover:bg-white/15 hover:text-white disabled:opacity-40"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+
+                {/* Progress Bar */}
+                {modalQueue.length > 1 && editingQueueIdx !== -1 && (
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-blue-400 to-emerald-400 transition-all duration-300"
+                      style={{
+                        width: `${Math.round(((editingQueueIdx + 1) / modalQueue.length) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
-              {/* 7 Skills Direct Level Picker */}
+              {/* 7 Skills Direct 5-Level Picker */}
               <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
                 {SKILL_DEFINITIONS.map((sk) => {
                   const currentLvl = Number(modalSkills[sk.code] || 0);
@@ -1078,12 +1205,14 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                             <button
                               key={lv.level}
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
                                 setModalSkills((prev) => ({
                                   ...prev,
                                   [sk.code]: lv.level,
-                                }))
-                              }
+                                }));
+                                setModalDirty(true);
+                                setModalSavedFlash('');
+                              }}
                               title={lv.desc}
                               className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-bold transition ${
                                 isActive
@@ -1106,34 +1235,63 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                 })}
               </div>
 
-              {/* Modal Footer */}
-              <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-3.5">
-                <span className="text-[11px] font-semibold text-slate-500">
-                  {L('Dikuasai:', 'Mastered:')}{' '}
-                  <strong className="text-emerald-700">
-                    {
-                      SKILL_DEFINITIONS.filter((sk) => Number(modalSkills[sk.code] || 0) >= 3).length
-                    }
-                    /{SKILL_DEFINITIONS.length}
-                  </strong>
-                </span>
+              {/* Modal Relay Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={!hasPrevInQueue || savingModal}
+                    onClick={handleModalPrev}
+                    className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    {L('Sebelumnya', 'Prev')}
+                  </button>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {L('Dikuasai:', 'Mastered:')}{' '}
+                    <strong className="text-emerald-700">
+                      {
+                        SKILL_DEFINITIONS.filter((sk) => Number(modalSkills[sk.code] || 0) >= 3)
+                          .length
+                      }
+                      /{SKILL_DEFINITIONS.length}
+                    </strong>
+                  </span>
+                </div>
+
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={savingModal}
-                    onClick={() => setEditingRow(null)}
-                    className="h-9 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                    onClick={handleModalSaveAndClose}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
                   >
-                    {L('Batal', 'Cancel')}
+                    <Save className="h-3.5 w-3.5" />
+                    {modalDirty ? L('Simpan & Tutup', 'Save & Close') : L('Tutup', 'Close')}
                   </button>
                   <button
                     type="button"
                     disabled={savingModal}
-                    onClick={handleSaveModal}
+                    onClick={handleModalSaveAndNext}
                     className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
                   >
-                    <Save className="h-3.5 w-3.5" />
-                    {savingModal ? L('Menyimpan...', 'Saving...') : L('Simpan Skill', 'Save Skills')}
+                    {savingModal ? (
+                      <span>{L('Menyimpan...', 'Saving...')}</span>
+                    ) : hasNextInQueue ? (
+                      <>
+                        <span>
+                          {modalDirty
+                            ? L('Simpan & Lanjut', 'Save & Next')
+                            : L('Operator Berikutnya', 'Next Operator')}
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>{L('Simpan & Selesai', 'Save & Finish')}</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
