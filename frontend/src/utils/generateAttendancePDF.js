@@ -52,7 +52,6 @@ function createAttendancePdfDoc(monthlyData) {
   const daysInMonth = Number(monthlyData?.days_in_month || 31);
   const days = monthlyData?.days || [];
   const rows = monthlyData?.rows || [];
-  const hasAnyRole = rows.some((op) => Boolean(op.special_role));
 
   // Top Navy Header Band (compact so 40+ operators fit cleanly on 1 A4 Landscape page)
   doc.setFillColor(25, 35, 68);
@@ -207,16 +206,6 @@ function createAttendancePdfDoc(monthlyData) {
   });
   bodyRows.push(totalRow);
 
-  // Column widths tuned for 281mm usable width on A4 Landscape (extra room on H so 3-4 digit totals never wrap)
-  const usableWidth = pageWidth - marginX * 2; // 281mm
-  const fixedNo = 6.5;
-  const fixedName = hasAnyRole ? 41.0 : 35.0;
-  const fixedNik = 16.0;
-  const summaryWidths = SUMMARY_CODES.map((code) => (code === 'H' ? 7.6 : 5.2));
-  const totalSummaryW = summaryWidths.reduce((a, b) => a + b, 0);
-  const remainingForDays = usableWidth - fixedNo - fixedName - fixedNik - totalSummaryW;
-  const dayColW = remainingForDays / daysInMonth;
-
   // Dynamic single-page vertical auto-fit so ALL sections (even 40+ operators) stay on 1 crisp A4 page
   const startY = 32;
   const reservedBottom = 25; // Legend + Signature block at bottom of Page 1
@@ -227,6 +216,26 @@ function createAttendancePdfDoc(monthlyData) {
   const bodyFontSize = isDense ? Math.max(4.6, Math.min(6.3, targetRowH * 1.52)) : 6.6;
   const textLineH = bodyFontSize * 0.3527 * 1.15;
   const padV = isDense ? Math.max(0.22, Math.min(0.85, (targetRowH - textLineH) / 2)) : 1.0;
+
+  // Measure exact longest NAMA string so names + (Special Role) are fully visible without "..." truncation
+  const usableWidth = pageWidth - marginX * 2; // 281mm
+  const fixedNo = 6.2;
+  const fixedNik = 15.5;
+  const summaryWidths = SUMMARY_CODES.map((code) => (code === 'H' ? 7.4 : 4.9));
+  const totalSummaryW = summaryWidths.reduce((a, b) => a + b, 0);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(bodyFontSize);
+  let measuredNameW = 35.0;
+  rows.forEach((op) => {
+    const label = op.special_role ? `${op.name || '-'} (${op.special_role})` : op.name || '-';
+    const w = doc.getTextWidth(label) + 2.4;
+    if (w > measuredNameW) measuredNameW = w;
+  });
+  const maxAllowedNameW = usableWidth - fixedNo - fixedNik - totalSummaryW - daysInMonth * 4.7;
+  const fixedName = Math.min(measuredNameW, Math.max(35.0, maxAllowedNameW));
+  const remainingForDays = usableWidth - fixedNo - fixedName - fixedNik - totalSummaryW;
+  const dayColW = remainingForDays / daysInMonth;
 
   const columnStyles = {
     0: { cellWidth: fixedNo, halign: 'center' },
@@ -275,16 +284,6 @@ function createAttendancePdfDoc(monthlyData) {
       if (data.section !== 'body' || data.row.index === totalRowIdx) return;
 
       const col = data.column.index;
-      // Subtle tint on NAMA cell for operators with a special role
-      if (col === 1) {
-        const opRole = rows[data.row.index]?.special_role;
-        if (opRole === 'Trial Fuse') {
-          data.cell.styles.fillColor = [238, 242, 255];
-        } else if (opRole === 'Set Interlining') {
-          data.cell.styles.fillColor = [224, 242, 254];
-        }
-      }
-
       // Day columns: 3 .. 3 + daysInMonth - 1
       if (col >= 3 && col < 3 + daysInMonth) {
         const rawCode = String(data.cell.raw || '').trim();

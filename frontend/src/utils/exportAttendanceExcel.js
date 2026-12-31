@@ -46,7 +46,6 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
   const daysInMonth = Number(monthlyData.days_in_month || 31);
   const days = monthlyData.days || [];
   const rows = monthlyData.rows || [];
-  const hasAnyRole = rows.some((op) => Boolean(op.special_role));
   const totalCols = 3 + daysInMonth + SUMMARY_CODES.length;
 
   const ws = wb.addWorksheet(`Absensi ${secName}`.slice(0, 31), {
@@ -177,29 +176,8 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
     cNo.border = thinBorder;
 
     const cName = ws.getCell(curRow, 2);
-    if (op.special_role) {
-      const roleColor =
-        op.special_role === 'Trial Fuse'
-          ? 'FF4338CA'
-          : op.special_role === 'Set Interlining'
-            ? 'FF0369A1'
-            : 'FF475569';
-      cName.value = {
-        richText: [
-          {
-            text: `${op.name} `,
-            font: { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } },
-          },
-          {
-            text: `(${op.special_role})`,
-            font: { name: 'Calibri', size: 9, bold: true, color: { argb: roleColor } },
-          },
-        ],
-      };
-    } else {
-      cName.value = op.name;
-      cName.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-    }
+    cName.value = op.special_role ? `${op.name} (${op.special_role})` : op.name;
+    cName.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
     cName.alignment = { horizontal: 'left', vertical: 'middle' };
     cName.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
     cName.border = thinBorder;
@@ -307,9 +285,13 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
     curRow++;
   });
 
-  // Column Widths
+  // Column Widths (auto-fit NAMA column so names + special roles never get truncated)
+  const maxNameLen = rows.reduce((max, op) => {
+    const label = op.special_role ? `${op.name || ''} (${op.special_role})` : op.name || '';
+    return Math.max(max, label.length);
+  }, 21);
   ws.getColumn(1).width = 5;
-  ws.getColumn(2).width = hasAnyRole ? 34 : 24;
+  ws.getColumn(2).width = Math.min(48, Math.max(24, maxNameLen + 3));
   ws.getColumn(3).width = 14;
   for (let d = 1; d <= daysInMonth; d++) {
     ws.getColumn(3 + d).width = 4.2;
