@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Award,
   BarChart3,
   CalendarRange,
   ChevronRight,
@@ -46,6 +47,10 @@ export default function Sidebar({
   const attendanceItems = [
     { id: 'attendance', label: L('Absensi', 'Attendance'), icon: UserCheck },
     { id: 'attendance_recap', label: L('Rekap Bulanan', 'Monthly Recap'), icon: CalendarRange },
+  ];
+
+  const skillItems = [
+    { id: 'skill_matrix', label: L('Matriks Skill', 'Skill Matrix'), icon: Award },
   ];
 
   const systemItems = [
@@ -141,7 +146,15 @@ export default function Sidebar({
             <div className="space-y-1">{attendanceItems.map(renderNavButton)}</div>
           </div>
 
-          {/* Group 3: SISTEM */}
+          {/* Group 3: SKILL */}
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
+              Skill
+            </p>
+            <div className="space-y-1">{skillItems.map(renderNavButton)}</div>
+          </div>
+
+          {/* Group 4: SISTEM */}
           <div>
             <p className="px-3 pb-1.5 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase">
               {L('Sistem', 'System')}

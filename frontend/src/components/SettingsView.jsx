@@ -273,6 +273,7 @@ export default function SettingsView({
     if (type === 'plancut') return { label: 'Plan Cut', cls: 'bg-indigo-50 text-indigo-700' };
     if (type === 'wip') return { label: L('Target WIP', 'WIP Target'), cls: 'bg-amber-50 text-amber-800' };
     if (type === 'attendance') return { label: L('Absensi', 'Attendance'), cls: 'bg-teal-50 text-teal-700' };
+    if (type === 'skill') return { label: 'Skill', cls: 'bg-purple-50 text-purple-700' };
     return { label: type, cls: 'bg-slate-100 text-slate-600' };
   };
 
@@ -586,6 +587,7 @@ export default function SettingsView({
                   { id: 'plancut', label: 'Plan Cut' },
                   { id: 'wip', label: 'WIP' },
                   { id: 'attendance', label: L('Absensi', 'Attendance') },
+                  { id: 'skill', label: 'Skill' },
                 ].map((f) => (
                   <button
                     key={f.id}
@@ -1172,6 +1174,7 @@ export default function SettingsView({
                   { id: 'plancut', label: 'Plan Cut' },
                   { id: 'wip', label: L('Target WIP', 'WIP Target') },
                   { id: 'attendance', label: L('Absensi', 'Attendance') },
+                  { id: 'skill', label: 'Skill' },
                 ].map((f) => (
                   <button
                     key={f.id}

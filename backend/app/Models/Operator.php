@@ -36,6 +36,11 @@ class Operator extends Model
         return $this->hasMany(OperatorAttendance::class);
     }
 
+    public function skills(): HasMany
+    {
+        return $this->hasMany(OperatorSkill::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

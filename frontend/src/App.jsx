@@ -13,6 +13,7 @@ import ReportsView from './components/ReportsView';
 import SectionDetailModal from './components/SectionDetailModal';
 import SettingsView from './components/SettingsView';
 import Sidebar from './components/Sidebar';
+import SkillMatrixView from './components/SkillMatrixView';
 import UploadInputView from './components/UploadInputView';
 import { getTodayISO } from './utils/formatters';
 
@@ -103,6 +104,7 @@ function AppShell() {
   const [attendanceJumpDate, setAttendanceJumpDate] = useState(null);
   const [attendanceJumpSectionId, setAttendanceJumpSectionId] = useState(null);
   const [attendanceDirty, setAttendanceDirty] = useState(false);
+  const [skillDirty, setSkillDirty] = useState(false);
   const [managerUploadTab, setManagerUploadTab] = useState('cutting'); // 'cutting' | 'plancut'
   const [range, setRange] = useState('today');
   const [focusedSectionId, setFocusedSectionId] = useState(null);
@@ -176,12 +178,28 @@ function AppShell() {
         });
         if (!ok) return;
       }
+      if (activeTab === 'skill_matrix' && skillDirty && nextTab !== 'skill_matrix') {
+        const ok = await confirm({
+          title: L('Perubahan Belum Disimpan', 'Unsaved Changes'),
+          message: L(
+            'Perubahan matriks skill belum disimpan. Pindah halaman sekarang akan membatalkan perubahan tersebut.',
+            'Your skill matrix changes have not been saved yet. Leaving now will discard them.'
+          ),
+          confirmText: L('Keluar Tanpa Simpan', 'Leave Without Saving'),
+          cancelText: L('Tetap di Sini', 'Stay Here'),
+          tone: 'warning',
+        });
+        if (!ok) return;
+      }
       if (nextTab !== 'attendance') {
         setAttendanceDirty(false);
       }
+      if (nextTab !== 'skill_matrix') {
+        setSkillDirty(false);
+      }
       setActiveTab(nextTab);
     },
-    [activeTab, attendanceDirty, confirm, L]
+    [activeTab, attendanceDirty, skillDirty, confirm, L]
   );
 
   const handleGoToUploadFromDetail = (secId, plan = null) => {
@@ -261,6 +279,10 @@ function AppShell() {
     attendance_recap: {
       title: L('Rekap Absensi Bulanan', 'Monthly Attendance Recap'),
       subtitle: L('Per Bulan • PDF & Excel', 'Monthly • PDF & Excel'),
+    },
+    skill_matrix: {
+      title: L('Matriks Skill Operator', 'Operator Skill Matrix'),
+      subtitle: L('Pemetaan keahlian operator Cutting Dress 2', 'Cutting Dress 2 operator skill mapping'),
     },
     settings:
       user && user.role !== 'admin'
@@ -628,6 +650,14 @@ function AppShell() {
               setAttendanceJumpSectionId(secId || null);
               setActiveTab('attendance');
             }}
+          />
+        )}
+
+        {activeTab === 'skill_matrix' && (
+          <SkillMatrixView
+            sections={attendanceSections.length > 0 ? attendanceSections : sections}
+            onOpenLogin={() => setLoginOpen(true)}
+            onDirtyChange={setSkillDirty}
           />
         )}
 

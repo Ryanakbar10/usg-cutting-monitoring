@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\HolidayController;
 use App\Http\Controllers\Api\ProductionLogController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingsController;
+use App\Http\Controllers\Api\SkillMatrixController;
 use App\Http\Controllers\Api\TargetController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Artisan;
@@ -33,6 +34,7 @@ Route::get('/setup', function () {
                 'operators' => '2026_12_23_000016_create_operators_table',
                 'operator_attendances' => '2026_12_23_000017_create_operator_attendances_table',
                 'holidays' => '2026_12_28_000019_create_holidays_table',
+                'operator_skills' => '2026_12_31_000021_create_operator_skills_table',
             ];
             foreach ($tableToMigration as $table => $migration) {
                 if (Schema::hasTable($table) && DB::table('migrations')->where('migration', $migration)->doesntExist()) {
@@ -86,6 +88,7 @@ Route::get('/attendance/daily', [AttendanceController::class, 'daily']);
 Route::get('/attendance/monthly', [AttendanceController::class, 'monthly']);
 Route::get('/attendance/monthly-summary', [AttendanceController::class, 'monthlySummary']);
 Route::get('/attendance/analytics', [AttendanceController::class, 'analytics']);
+Route::get('/skill-matrix', [SkillMatrixController::class, 'index']);
 Route::get('/holidays', [HolidayController::class, 'index']);
 
 // Auth
@@ -133,6 +136,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/attendance/operators/{operator}', [AttendanceController::class, 'updateOperator']);
     Route::delete('/attendance/operators/{operator}', [AttendanceController::class, 'destroyOperator']);
     Route::post('/attendance/daily', [AttendanceController::class, 'saveDaily']);
+
+    // Operator Skill Matrix (Leader per Section & Admin)
+    Route::post('/skill-matrix', [SkillMatrixController::class, 'save']);
 
     // Holiday Calendar (Admin)
     Route::post('/holidays', [HolidayController::class, 'store']);

@@ -8,6 +8,7 @@ use App\Models\DailyTarget;
 use App\Models\Holiday;
 use App\Models\Operator;
 use App\Models\OperatorAttendance;
+use App\Models\OperatorSkill;
 use App\Models\ProductionLog;
 use App\Models\Section;
 use App\Models\Shift;
@@ -17,6 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SettingsController extends Controller
 {
@@ -232,10 +234,27 @@ class SettingsController extends Controller
             ->limit(200)
             ->get();
 
+        // 6) Grouped Operator Skill Matrix updates (aggregated in SQL)
+        $skillGroups = collect();
+        if (Schema::hasTable('operator_skills')) {
+            $skillMinuteExpr = $driver === 'sqlite'
+                ? "strftime('%Y-%m-%d %H:%M', operator_skills.updated_at)"
+                : "DATE_FORMAT(operator_skills.updated_at, '%Y-%m-%d %H:%i')";
+            $skillGroups = DB::table('operator_skills')
+                ->join('operators', 'operators.id', '=', 'operator_skills.operator_id')
+                ->selectRaw("operator_skills.updated_by, operators.section_id, {$skillMinuteExpr} as minute_bucket, MAX(operator_skills.updated_at) as last_updated_at, COUNT(DISTINCT operator_skills.operator_id) as op_count, COUNT(*) as skill_count")
+                ->when($rangeStart && $rangeEnd, fn ($q) => $q->whereBetween('operator_skills.updated_at', [$rangeStart, $rangeEnd]))
+                ->groupByRaw("operator_skills.updated_by, operators.section_id, {$skillMinuteExpr}")
+                ->orderByDesc('last_updated_at')
+                ->limit(60)
+                ->get();
+        }
+
         $userIds = collect()
             ->merge($planGroups->pluck('created_by'))
             ->merge($targetGroups->pluck('updated_by'))
             ->merge($attGroups->pluck('recorded_by'))
+            ->merge($skillGroups->pluck('updated_by'))
             ->filter()
             ->unique()
             ->values();
@@ -243,7 +262,12 @@ class SettingsController extends Controller
             ? User::whereIn('id', $userIds)->pluck('name', 'id')
             : collect();
 
-        $attSectionIds = $attGroups->pluck('section_id')->filter()->unique()->values();
+        $attSectionIds = collect()
+            ->merge($attGroups->pluck('section_id'))
+            ->merge($skillGroups->pluck('section_id'))
+            ->filter()
+            ->unique()
+            ->values();
         $sectionNames = $attSectionIds->isNotEmpty()
             ? Section::whereIn('id', $attSectionIds)->pluck('name', 'id')
             : collect();
@@ -334,6 +358,27 @@ class SettingsController extends Controller
             ];
         }
 
+        foreach ($skillGroups as $row) {
+            $secName = ($row->section_id ? ($sectionNames[$row->section_id] ?? null) : null) ?: 'Section';
+            $ts = $row->last_updated_at ? Carbon::parse($row->last_updated_at, $appTz) : null;
+            $key = ($row->updated_by ?: 0).'|'.$row->section_id.'|'.($row->minute_bucket ?? '');
+            $events[] = [
+                'id' => "skill-{$key}",
+                'type' => 'skill',
+                'action' => 'Simpan / Update Matriks Skill',
+                'actor' => ($row->updated_by ? ($userNames[$row->updated_by] ?? null) : null) ?: "Leader {$secName}",
+                'section' => $secName,
+                'detail' => sprintf(
+                    '%d operator (%d data skill) diperbarui pada tim %s',
+                    (int) $row->op_count,
+                    (int) $row->skill_count,
+                    $secName
+                ),
+                'timestamp' => $ts?->setTimezone('Asia/Jakarta')->toIso8601String(),
+                'sort_ts' => $ts?->timestamp ?? 0,
+            ];
+        }
+
         usort($events, fn ($a, $b) => $b['sort_ts'] <=> $a['sort_ts']);
         $events = array_map(function ($ev) {
             unset($ev['sort_ts']);
@@ -375,7 +420,10 @@ class SettingsController extends Controller
             'production_logs' => ProductionLog::orderBy('production_date')->get(),
             'operators' => Operator::orderBy('section_id')->orderBy('sort_order')->get(),
             'operator_attendances' => OperatorAttendance::orderBy('attendance_date')->get(),
-            'holidays' => \Illuminate\Support\Facades\Schema::hasTable('holidays')
+            'operator_skills' => Schema::hasTable('operator_skills')
+                ? OperatorSkill::orderBy('operator_id')->orderBy('skill_code')->get()
+                : [],
+            'holidays' => Schema::hasTable('holidays')
                 ? Holiday::orderBy('holiday_date')->get()
                 : [],
         ]);
