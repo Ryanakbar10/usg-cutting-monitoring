@@ -16,7 +16,7 @@ class HolidayController extends Controller
 
         if ($request->filled('month')) {
             try {
-                $start = Carbon::createFromFormat('Y-m', (string) $request->query('month'))->startOfMonth();
+                $start = Carbon::createFromFormat('!Y-m', (string) $request->query('month'))->startOfMonth();
                 $end = $start->copy()->endOfMonth();
                 $query->whereBetween('holiday_date', [$start->toDateString(), $end->toDateString()]);
             } catch (\Throwable) {

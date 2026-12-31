@@ -394,7 +394,7 @@ class AttendanceController extends Controller
     {
         $monthParam = $request->query('month', Carbon::today()->format('Y-m'));
         try {
-            $start = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+            $start = Carbon::createFromFormat('!Y-m', $monthParam)->startOfMonth();
         } catch (\Throwable) {
             $start = Carbon::today()->startOfMonth();
         }
@@ -526,7 +526,7 @@ class AttendanceController extends Controller
     {
         $monthParam = $request->query('month', Carbon::today()->format('Y-m'));
         try {
-            $start = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+            $start = Carbon::createFromFormat('!Y-m', $monthParam)->startOfMonth();
         } catch (\Throwable) {
             $start = Carbon::today()->startOfMonth();
         }
@@ -677,7 +677,7 @@ class AttendanceController extends Controller
         );
 
         try {
-            $start = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+            $start = Carbon::createFromFormat('!Y-m', $monthParam)->startOfMonth();
         } catch (\Throwable) {
             $start = Carbon::today()->startOfMonth();
         }
