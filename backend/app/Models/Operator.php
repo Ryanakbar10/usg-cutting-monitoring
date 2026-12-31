@@ -12,6 +12,7 @@ class Operator extends Model
         'section_id',
         'name',
         'nik',
+        'special_role',
         'is_active',
         'sort_order',
         'created_by',

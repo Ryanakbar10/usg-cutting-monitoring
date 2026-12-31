@@ -52,6 +52,8 @@ function createAttendancePdfDoc(monthlyData) {
   const daysInMonth = Number(monthlyData?.days_in_month || 31);
   const days = monthlyData?.days || [];
   const rows = monthlyData?.rows || [];
+  const hasRoleCol = secCode === 'fuse' || rows.some((op) => Boolean(op.special_role));
+  const baseCols = hasRoleCol ? 4 : 3;
 
   // Top Navy Header Band (compact so 40+ operators fit cleanly on 1 A4 Landscape page)
   doc.setFillColor(25, 35, 68);
@@ -116,6 +118,9 @@ function createAttendancePdfDoc(monthlyData) {
     { content: 'NO', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
     { content: 'NAMA', rowSpan: 2, styles: { halign: 'left', valign: 'middle' } },
     { content: 'NIK', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+    ...(hasRoleCol
+      ? [{ content: 'TUGAS', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } }]
+      : []),
     {
       content: `DATE (${monthLabel.toUpperCase()})`,
       colSpan: daysInMonth,
@@ -155,6 +160,9 @@ function createAttendancePdfDoc(monthlyData) {
   // Build Body Rows
   const bodyRows = rows.map((op) => {
     const r = [String(op.no), op.name || '-', op.nik || ''];
+    if (hasRoleCol) {
+      r.push(op.special_role || '');
+    }
     for (let d = 1; d <= daysInMonth; d++) {
       const code = op.records?.[String(d)] || '';
       r.push(code);
@@ -169,7 +177,7 @@ function createAttendancePdfDoc(monthlyData) {
   const totalRow = [
     {
       content: 'TOTAL HADIR PER HARI',
-      colSpan: 3,
+      colSpan: baseCols,
       styles: {
         halign: 'center',
         fontStyle: 'bold',
@@ -205,12 +213,13 @@ function createAttendancePdfDoc(monthlyData) {
 
   // Column widths tuned for 281mm usable width on A4 Landscape (extra room on H so 3-4 digit totals never wrap)
   const usableWidth = pageWidth - marginX * 2; // 281mm
-  const fixedNo = 6.5;
-  const fixedName = 35;
-  const fixedNik = 16.5;
+  const fixedNo = hasRoleCol ? 6.0 : 6.5;
+  const fixedName = hasRoleCol ? 32.0 : 35.0;
+  const fixedNik = hasRoleCol ? 15.5 : 16.5;
+  const fixedRole = hasRoleCol ? 18.0 : 0;
   const summaryWidths = SUMMARY_CODES.map((code) => (code === 'H' ? 7.6 : 5.2));
   const totalSummaryW = summaryWidths.reduce((a, b) => a + b, 0);
-  const remainingForDays = usableWidth - fixedNo - fixedName - fixedNik - totalSummaryW;
+  const remainingForDays = usableWidth - fixedNo - fixedName - fixedNik - fixedRole - totalSummaryW;
   const dayColW = remainingForDays / daysInMonth;
 
   // Dynamic single-page vertical auto-fit so ALL sections (even 40+ operators) stay on 1 crisp A4 page
@@ -229,11 +238,14 @@ function createAttendancePdfDoc(monthlyData) {
     1: { cellWidth: fixedName, halign: 'left', fontStyle: 'bold', overflow: 'ellipsize' },
     2: { cellWidth: fixedNik, halign: 'center', overflow: 'ellipsize' },
   };
+  if (hasRoleCol) {
+    columnStyles[3] = { cellWidth: fixedRole, halign: 'center', overflow: 'ellipsize' };
+  }
   for (let d = 0; d < daysInMonth; d++) {
-    columnStyles[3 + d] = { cellWidth: dayColW, halign: 'center' };
+    columnStyles[baseCols + d] = { cellWidth: dayColW, halign: 'center' };
   }
   SUMMARY_CODES.forEach((_, idx) => {
-    columnStyles[3 + daysInMonth + idx] = {
+    columnStyles[baseCols + daysInMonth + idx] = {
       cellWidth: summaryWidths[idx],
       halign: 'center',
       fillColor: [248, 250, 252],
@@ -271,10 +283,29 @@ function createAttendancePdfDoc(monthlyData) {
       if (data.section !== 'body' || data.row.index === totalRowIdx) return;
 
       const col = data.column.index;
-      // Day columns: 3 .. 3 + daysInMonth - 1
-      if (col >= 3 && col < 3 + daysInMonth) {
+      // Special Role column (when present)
+      if (hasRoleCol && col === 3) {
+        const rawRole = String(data.cell.raw || '').trim();
+        if (rawRole === 'Trial Fuse') {
+          data.cell.styles.fillColor = [238, 242, 255];
+          data.cell.styles.textColor = [67, 56, 202];
+          data.cell.styles.fontStyle = 'bold';
+        } else if (rawRole === 'Set Interlining') {
+          data.cell.styles.fillColor = [224, 242, 254];
+          data.cell.styles.textColor = [3, 105, 161];
+          data.cell.styles.fontStyle = 'bold';
+        } else if (rawRole) {
+          data.cell.styles.fillColor = [241, 245, 249];
+          data.cell.styles.textColor = [51, 65, 85];
+          data.cell.styles.fontStyle = 'bold';
+        }
+        return;
+      }
+
+      // Day columns: baseCols .. baseCols + daysInMonth - 1
+      if (col >= baseCols && col < baseCols + daysInMonth) {
         const rawCode = String(data.cell.raw || '').trim();
-        const dayObj = days[col - 3];
+        const dayObj = days[col - baseCols];
         if (rawCode === 'H') {
           data.cell.styles.fillColor = STATUS_COLORS.H.fill;
           data.cell.styles.textColor = STATUS_COLORS.H.text;
@@ -293,7 +324,7 @@ function createAttendancePdfDoc(monthlyData) {
       }
 
       // Summary columns: dim zero values
-      if (col >= 3 + daysInMonth) {
+      if (col >= baseCols + daysInMonth) {
         const numVal = Number(data.cell.raw || 0);
         data.cell.styles.fontStyle = numVal > 0 ? 'bold' : 'normal';
         data.cell.styles.textColor = numVal > 0 ? [15, 23, 42] : [148, 163, 184];
@@ -302,7 +333,7 @@ function createAttendancePdfDoc(monthlyData) {
     didDrawCell(data) {
       if (data.section !== 'body' || data.row.index === totalRowIdx) return;
       const col = data.column.index;
-      if (col >= 3 && col < 3 + daysInMonth && String(data.cell.raw || '').trim() === 'H') {
+      if (col >= baseCols && col < baseCols + daysInMonth && String(data.cell.raw || '').trim() === 'H') {
         const cx = data.cell.x + data.cell.width / 2;
         const cy = data.cell.y + data.cell.height / 2;
         const s = Math.min(1.1, Math.max(0.6, data.cell.height * 0.25));

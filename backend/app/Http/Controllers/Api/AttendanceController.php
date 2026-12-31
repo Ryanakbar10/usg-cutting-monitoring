@@ -52,6 +52,7 @@ class AttendanceController extends Controller
             'section_id' => ['required', 'exists:sections,id'],
             'name' => ['required', 'string', 'max:120'],
             'nik' => ['nullable', 'string', 'max:50'],
+            'special_role' => ['nullable', 'string', 'max:60'],
         ]);
 
         $sectionId = (int) $validated['section_id'];
@@ -66,7 +67,8 @@ class AttendanceController extends Controller
         $operator = Operator::create([
             'section_id' => $sectionId,
             'name' => strtoupper(trim($validated['name'])),
-            'nik' => $validated['nik'] ? trim($validated['nik']) : null,
+            'nik' => ! empty($validated['nik']) ? trim($validated['nik']) : null,
+            'special_role' => ! empty($validated['special_role']) ? trim($validated['special_role']) : null,
             'is_active' => true,
             'sort_order' => $nextOrder,
             'created_by' => $request->user()->id,
@@ -85,6 +87,7 @@ class AttendanceController extends Controller
             'operators' => ['required', 'array', 'min:1'],
             'operators.*.name' => ['required', 'string', 'max:120'],
             'operators.*.nik' => ['nullable', 'string', 'max:50'],
+            'operators.*.special_role' => ['nullable', 'string', 'max:60'],
         ]);
 
         $sectionId = (int) $validated['section_id'];
@@ -115,6 +118,7 @@ class AttendanceController extends Controller
                 'section_id' => $sectionId,
                 'name' => $cleanName,
                 'nik' => isset($item['nik']) && trim((string) $item['nik']) !== '' ? trim((string) $item['nik']) : null,
+                'special_role' => isset($item['special_role']) && trim((string) $item['special_role']) !== '' ? trim((string) $item['special_role']) : null,
                 'is_active' => true,
                 'sort_order' => $nextOrder,
                 'created_by' => $userId,
@@ -150,6 +154,7 @@ class AttendanceController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120'],
             'nik' => ['nullable', 'string', 'max:50'],
+            'special_role' => ['nullable', 'string', 'max:60'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -158,6 +163,9 @@ class AttendanceController extends Controller
         }
         if (array_key_exists('nik', $validated)) {
             $validated['nik'] = $validated['nik'] ? trim($validated['nik']) : null;
+        }
+        if (array_key_exists('special_role', $validated)) {
+            $validated['special_role'] = $validated['special_role'] ? trim($validated['special_role']) : null;
         }
 
         $operator->update($validated);
@@ -260,6 +268,7 @@ class AttendanceController extends Controller
                 'operator_id' => $op->id,
                 'name' => $op->name,
                 'nik' => $op->nik ?: '',
+                'special_role' => $op->special_role ?: null,
                 'status' => $status,
                 'notes' => $rec?->notes ?: '',
                 'recorded_by' => $rec?->recorder?->name,
@@ -485,6 +494,7 @@ class AttendanceController extends Controller
                 'operator_id' => $op->id,
                 'name' => $op->name,
                 'nik' => $op->nik ?: '',
+                'special_role' => $op->special_role ?: null,
                 'records' => $dayMap,
                 'totals' => $opTotals,
             ];

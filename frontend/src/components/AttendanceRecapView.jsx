@@ -53,6 +53,16 @@ const STATUS_OPTIONS = [
 
 const STATUS_MAP = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.code, s]));
 
+function specialRoleBadgeCls(role) {
+  if (role === 'Trial Fuse') {
+    return 'border border-indigo-200 bg-indigo-50 text-indigo-700';
+  }
+  if (role === 'Set Interlining') {
+    return 'border border-sky-200 bg-sky-50 text-sky-700';
+  }
+  return 'border border-slate-200 bg-slate-100 text-slate-700';
+}
+
 const MONTH_NAMES = [
   'Januari',
   'Februari',
@@ -240,6 +250,9 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
   const canExport = isCombined
     ? Boolean(combinedData?.teams?.length)
     : Boolean(monthlyData?.rows?.length);
+  const hasSpecialRoleCol =
+    activeSection?.code === 'fuse' ||
+    (monthlyData?.rows || []).some((op) => Boolean(op.special_role));
 
   return (
     <div className="space-y-4">
@@ -734,6 +747,11 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                   <th className="min-w-[80px] border-r border-b border-slate-200 px-2.5 py-2">
                     NIK
                   </th>
+                  {hasSpecialRoleCol && (
+                    <th className="min-w-[112px] border-r border-b border-slate-200 px-2.5 py-2">
+                      {L('Tugas Khusus', 'Special Role')}
+                    </th>
+                  )}
                   {(monthlyData.days || []).map((d) => {
                     const isWorkdayOverride = Boolean(d.is_workday_override);
                     const isRed =
@@ -789,6 +807,19 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                     <td className="border-r border-slate-100 px-2.5 py-2 font-mono text-[10px] whitespace-nowrap text-slate-500">
                       {op.nik || '-'}
                     </td>
+                    {hasSpecialRoleCol && (
+                      <td className="border-r border-slate-100 px-2.5 py-1.5 whitespace-nowrap">
+                        {op.special_role ? (
+                          <span
+                            className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-bold ${specialRoleBadgeCls(op.special_role)}`}
+                          >
+                            {op.special_role}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">-</span>
+                        )}
+                      </td>
+                    )}
                     {(monthlyData.days || []).map((d) => {
                       const code = op.records?.[String(d.day)] || '';
                       const st = STATUS_MAP[code];
@@ -836,7 +867,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                 {/* Daily Present Totals Row */}
                 <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
                   <td
-                    colSpan={3}
+                    colSpan={hasSpecialRoleCol ? 4 : 3}
                     className="sticky left-0 z-10 border-r border-slate-200 bg-slate-100 px-3 py-2 text-center text-[10px] tracking-wide text-slate-700 uppercase"
                   >
                     Total Hadir / Hari

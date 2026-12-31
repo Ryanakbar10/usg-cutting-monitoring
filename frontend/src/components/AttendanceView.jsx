@@ -45,6 +45,20 @@ const ATTENDANCE_SECTION_CODES = [
 
 const INDIRECT_SECTION_CODES = ['record'];
 
+const SECTION_SPECIAL_ROLES = {
+  fuse: ['Trial Fuse', 'Set Interlining'],
+};
+
+function specialRoleBadgeCls(role) {
+  if (role === 'Trial Fuse') {
+    return 'border border-indigo-200 bg-indigo-50 text-indigo-700';
+  }
+  if (role === 'Set Interlining') {
+    return 'border border-sky-200 bg-sky-50 text-sky-700';
+  }
+  return 'border border-slate-200 bg-slate-100 text-slate-700';
+}
+
 const STATUS_OPTIONS = [
   {
     code: 'H',
@@ -215,9 +229,11 @@ export default function AttendanceView({
   const [opSearch, setOpSearch] = useState('');
   const [newOpName, setNewOpName] = useState('');
   const [newOpNik, setNewOpNik] = useState('');
+  const [newOpRole, setNewOpRole] = useState('');
   const [editingOpId, setEditingOpId] = useState(null);
   const [editOpName, setEditOpName] = useState('');
   const [editOpNik, setEditOpNik] = useState('');
+  const [editOpRole, setEditOpRole] = useState('');
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [busyOp, setBusyOp] = useState(false);
@@ -300,9 +316,17 @@ export default function AttendanceView({
     [attendanceSections, selectedSectionId]
   );
 
+  const activeSpecialRoles = useMemo(
+    () => (activeSection?.code ? SECTION_SPECIAL_ROLES[activeSection.code] || [] : []),
+    [activeSection?.code]
+  );
+  const hasSpecialRoles = activeSpecialRoles.length > 0;
+
   useEffect(() => {
     setSelectMode(false);
     setSelectedOpIds([]);
+    setNewOpRole('');
+    setEditingOpId(null);
   }, [activeSection?.id, subTab]);
 
   const canEditActive = activeSection ? canManageAttendance(activeSection.id) : false;
@@ -490,7 +514,8 @@ export default function AttendanceView({
     return rows.filter(
       (r) =>
         (r.name || '').toLowerCase().includes(q) ||
-        (r.nik || '').toLowerCase().includes(q)
+        (r.nik || '').toLowerCase().includes(q) ||
+        (r.special_role || '').toLowerCase().includes(q)
     );
   }, [dailyData, dailySearch]);
 
@@ -500,7 +525,8 @@ export default function AttendanceView({
     return operators.filter(
       (op) =>
         (op.name || '').toLowerCase().includes(q) ||
-        (op.nik || '').toLowerCase().includes(q)
+        (op.nik || '').toLowerCase().includes(q) ||
+        (op.special_role || '').toLowerCase().includes(q)
     );
   }, [operators, opSearch]);
 
@@ -516,10 +542,12 @@ export default function AttendanceView({
         section_id: activeSection.id,
         name: newOpName.trim(),
         nik: newOpNik.trim() || null,
+        special_role: hasSpecialRoles && newOpRole ? newOpRole : null,
       });
       setMsg(res.data.message);
       setNewOpName('');
       setNewOpNik('');
+      setNewOpRole('');
       fetchOperators();
     } catch (e2) {
       setErr(e2.response?.data?.message || 'Gagal menambah operator.');
@@ -575,6 +603,7 @@ export default function AttendanceView({
 
       let nameCol = 1;
       let nikCol = 2;
+      let roleCol = -1;
       let startRow = 0;
 
       for (let r = 0; r < Math.min(12, matrix.length); r++) {
@@ -584,6 +613,15 @@ export default function AttendanceView({
           nameCol = nIdx;
           const kIdx = row.findIndex((c) => c === 'NIK' || c === 'ID' || c === 'NO NIK');
           nikCol = kIdx !== -1 ? kIdx : nIdx + 1;
+          const rIdx = row.findIndex(
+            (c) =>
+              c === 'ROLE' ||
+              c === 'TUGAS' ||
+              c === 'TUGAS KHUSUS' ||
+              c === 'JABATAN' ||
+              c === 'SPECIAL ROLE'
+          );
+          roleCol = rIdx;
           startRow = r + 1;
           break;
         }
@@ -596,7 +634,12 @@ export default function AttendanceView({
           continue;
         }
         const rawNik = String(matrix[r]?.[nikCol] ?? '').trim();
-        parsed.push({ name: rawName, nik: rawNik || null });
+        const rawRole = roleCol !== -1 ? String(matrix[r]?.[roleCol] ?? '').trim() : '';
+        parsed.push({
+          name: rawName,
+          nik: rawNik || null,
+          special_role: rawRole || null,
+        });
       }
 
       if (!parsed.length) {
@@ -624,10 +667,14 @@ export default function AttendanceView({
     setMsg('');
     setErr('');
     try {
-      const res = await api.put(`/attendance/operators/${opId}`, {
+      const payload = {
         name: editOpName.trim(),
         nik: editOpNik.trim() || null,
-      });
+      };
+      if (hasSpecialRoles) {
+        payload.special_role = editOpRole || null;
+      }
+      const res = await api.put(`/attendance/operators/${opId}`, payload);
       setMsg(res.data.message);
       setEditingOpId(null);
       fetchOperators();
@@ -635,6 +682,30 @@ export default function AttendanceView({
       setErr(e.response?.data?.message || 'Gagal memperbarui operator.');
     } finally {
       setBusyOp(false);
+    }
+  };
+
+  const handleQuickRoleChange = async (op, nextRole) => {
+    if (!canEditActive) return;
+    setMsg('');
+    setErr('');
+    const normalized = nextRole || null;
+    // Optimistic update so dropdown feels instant
+    setOperators((prev) =>
+      prev.map((item) => (item.id === op.id ? { ...item, special_role: normalized } : item))
+    );
+    try {
+      await api.put(`/attendance/operators/${op.id}`, {
+        special_role: normalized,
+      });
+      setMsg(
+        normalized
+          ? `Tugas khusus ${op.name} diatur ke ${normalized}.`
+          : `Tugas khusus ${op.name} dikosongkan.`
+      );
+    } catch (e) {
+      setErr(e.response?.data?.message || 'Gagal memperbarui tugas khusus operator.');
+      fetchOperators();
     }
   };
 
@@ -1210,7 +1281,16 @@ export default function AttendanceView({
                             {row.no}
                           </td>
                           <td className="px-4 py-2.5">
-                            <div className="font-bold text-slate-800">{row.name}</div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-slate-800">{row.name}</span>
+                              {row.special_role && (
+                                <span
+                                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${specialRoleBadgeCls(row.special_role)}`}
+                                >
+                                  {row.special_role}
+                                </span>
+                              )}
+                            </div>
                             {row.nik && (
                               <div className="font-mono text-[11px] text-slate-400">
                                 NIK: {row.nik}
@@ -1502,7 +1582,7 @@ export default function AttendanceView({
               </div>
 
               <form onSubmit={handleAddOperator} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
-                <div className="sm:col-span-6">
+                <div className={hasSpecialRoles ? 'sm:col-span-4' : 'sm:col-span-6'}>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                     {L('Nama Operator', 'Operator Name')}
                   </label>
@@ -1515,7 +1595,7 @@ export default function AttendanceView({
                     className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
-                <div className="sm:col-span-4">
+                <div className={hasSpecialRoles ? 'sm:col-span-3' : 'sm:col-span-4'}>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                     NIK
                   </label>
@@ -1527,6 +1607,25 @@ export default function AttendanceView({
                     className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
+                {hasSpecialRoles && (
+                  <div className="sm:col-span-3">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      {L('Tugas Khusus', 'Special Role')}
+                    </label>
+                    <select
+                      value={newOpRole}
+                      onChange={(e) => setNewOpRole(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
+                    >
+                      <option value="">{L('— Tidak ada —', '— None —')}</option>
+                      {activeSpecialRoles.map((role) => (
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="flex items-end sm:col-span-2">
                   <button
                     type="submit"
@@ -1629,6 +1728,9 @@ export default function AttendanceView({
                       <th className="w-14 px-4 py-2.5 text-center">No</th>
                       <th className="px-4 py-2.5">Nama Operator</th>
                       <th className="w-40 px-4 py-2.5">NIK</th>
+                      {hasSpecialRoles && (
+                        <th className="w-44 px-4 py-2.5">{L('Tugas Khusus', 'Special Role')}</th>
+                      )}
                       {canEditActive && !selectMode && (
                         <th className="w-36 px-4 py-2.5 text-center">Aksi</th>
                       )}
@@ -1692,6 +1794,50 @@ export default function AttendanceView({
                               op.nik || '-'
                             )}
                           </td>
+                          {hasSpecialRoles && (
+                            <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
+                              {isEditing ? (
+                                <select
+                                  value={editOpRole}
+                                  onChange={(e) => setEditOpRole(e.target.value)}
+                                  className="h-8 w-full rounded-lg border border-blue-400 bg-white px-2 text-xs font-semibold text-slate-700 outline-none"
+                                >
+                                  <option value="">{L('— Tidak ada —', '— None —')}</option>
+                                  {activeSpecialRoles.map((role) => (
+                                    <option key={role} value={role}>
+                                      {role}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : canEditActive && !selectMode ? (
+                                <select
+                                  value={op.special_role || ''}
+                                  onChange={(e) => handleQuickRoleChange(op, e.target.value)}
+                                  aria-label={`Tugas khusus ${op.name}`}
+                                  className={`h-8 w-full cursor-pointer rounded-lg border px-2 text-[11px] font-semibold outline-none transition focus:border-blue-500 ${
+                                    op.special_role
+                                      ? specialRoleBadgeCls(op.special_role)
+                                      : 'border-slate-200 bg-slate-50/70 text-slate-400 hover:border-slate-300 hover:text-slate-600'
+                                  }`}
+                                >
+                                  <option value="">{L('— Tidak ada —', '— None —')}</option>
+                                  {activeSpecialRoles.map((role) => (
+                                    <option key={role} value={role}>
+                                      {role}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : op.special_role ? (
+                                <span
+                                  className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${specialRoleBadgeCls(op.special_role)}`}
+                                >
+                                  {op.special_role}
+                                </span>
+                              ) : (
+                                <span className="text-slate-300">-</span>
+                              )}
+                            </td>
+                          )}
                           {canEditActive && !selectMode && (
                             <td className="px-4 py-2.5 text-center">
                               {isEditing ? (
@@ -1720,6 +1866,7 @@ export default function AttendanceView({
                                       setEditingOpId(op.id);
                                       setEditOpName(op.name);
                                       setEditOpNik(op.nik || '');
+                                      setEditOpRole(op.special_role || '');
                                     }}
                                     className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700 hover:bg-blue-100"
                                   >
