@@ -685,30 +685,6 @@ export default function AttendanceView({
     }
   };
 
-  const handleQuickRoleChange = async (op, nextRole) => {
-    if (!canEditActive) return;
-    setMsg('');
-    setErr('');
-    const normalized = nextRole || null;
-    // Optimistic update so dropdown feels instant
-    setOperators((prev) =>
-      prev.map((item) => (item.id === op.id ? { ...item, special_role: normalized } : item))
-    );
-    try {
-      await api.put(`/attendance/operators/${op.id}`, {
-        special_role: normalized,
-      });
-      setMsg(
-        normalized
-          ? `Tugas khusus ${op.name} diatur ke ${normalized}.`
-          : `Tugas khusus ${op.name} dikosongkan.`
-      );
-    } catch (e) {
-      setErr(e.response?.data?.message || 'Gagal memperbarui tugas khusus operator.');
-      fetchOperators();
-    }
-  };
-
   const handleDeleteOp = async (op) => {
     const ok = await confirm({
       title: L('Hapus Operator', 'Delete Operator'),
@@ -1728,9 +1704,6 @@ export default function AttendanceView({
                       <th className="w-14 px-4 py-2.5 text-center">No</th>
                       <th className="px-4 py-2.5">Nama Operator</th>
                       <th className="w-40 px-4 py-2.5">NIK</th>
-                      {hasSpecialRoles && (
-                        <th className="w-44 px-4 py-2.5">{L('Tugas Khusus', 'Special Role')}</th>
-                      )}
                       {canEditActive && !selectMode && (
                         <th className="w-36 px-4 py-2.5 text-center">Aksi</th>
                       )}
@@ -1771,14 +1744,39 @@ export default function AttendanceView({
                           </td>
                           <td className="px-4 py-2.5 font-bold text-slate-800">
                             {isEditing ? (
-                              <input
-                                type="text"
-                                value={editOpName}
-                                onChange={(e) => setEditOpName(e.target.value)}
-                                className="h-8 w-full rounded-lg border border-blue-400 bg-white px-2.5 text-xs font-semibold outline-none"
-                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={editOpName}
+                                  onChange={(e) => setEditOpName(e.target.value)}
+                                  className="h-8 min-w-[160px] flex-1 rounded-lg border border-blue-400 bg-white px-2.5 text-xs font-semibold outline-none"
+                                />
+                                {hasSpecialRoles && (
+                                  <select
+                                    value={editOpRole}
+                                    onChange={(e) => setEditOpRole(e.target.value)}
+                                    className="h-8 rounded-lg border border-blue-400 bg-white px-2 text-xs font-semibold text-slate-700 outline-none"
+                                  >
+                                    <option value="">{L('— Tanpa tugas —', '— None —')}</option>
+                                    {activeSpecialRoles.map((role) => (
+                                      <option key={role} value={role}>
+                                        {role}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </div>
                             ) : (
-                              op.name
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{op.name}</span>
+                                {op.special_role && (
+                                  <span
+                                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${specialRoleBadgeCls(op.special_role)}`}
+                                  >
+                                    {op.special_role}
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </td>
                           <td className="px-4 py-2.5 font-mono text-slate-600">
@@ -1794,50 +1792,6 @@ export default function AttendanceView({
                               op.nik || '-'
                             )}
                           </td>
-                          {hasSpecialRoles && (
-                            <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
-                              {isEditing ? (
-                                <select
-                                  value={editOpRole}
-                                  onChange={(e) => setEditOpRole(e.target.value)}
-                                  className="h-8 w-full rounded-lg border border-blue-400 bg-white px-2 text-xs font-semibold text-slate-700 outline-none"
-                                >
-                                  <option value="">{L('— Tidak ada —', '— None —')}</option>
-                                  {activeSpecialRoles.map((role) => (
-                                    <option key={role} value={role}>
-                                      {role}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : canEditActive && !selectMode ? (
-                                <select
-                                  value={op.special_role || ''}
-                                  onChange={(e) => handleQuickRoleChange(op, e.target.value)}
-                                  aria-label={`Tugas khusus ${op.name}`}
-                                  className={`h-8 w-full cursor-pointer rounded-lg border px-2 text-[11px] font-semibold outline-none transition focus:border-blue-500 ${
-                                    op.special_role
-                                      ? specialRoleBadgeCls(op.special_role)
-                                      : 'border-slate-200 bg-slate-50/70 text-slate-400 hover:border-slate-300 hover:text-slate-600'
-                                  }`}
-                                >
-                                  <option value="">{L('— Tidak ada —', '— None —')}</option>
-                                  {activeSpecialRoles.map((role) => (
-                                    <option key={role} value={role}>
-                                      {role}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : op.special_role ? (
-                                <span
-                                  className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${specialRoleBadgeCls(op.special_role)}`}
-                                >
-                                  {op.special_role}
-                                </span>
-                              ) : (
-                                <span className="text-slate-300">-</span>
-                              )}
-                            </td>
-                          )}
                           {canEditActive && !selectMode && (
                             <td className="px-4 py-2.5 text-center">
                               {isEditing ? (

@@ -42,14 +42,12 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
   wb.created = new Date();
 
   const secName = monthlyData.section?.name || 'Section';
-  const secCode = monthlyData.section?.code || '';
   const monthLabel = formatMonthTitle(monthlyData.month);
   const daysInMonth = Number(monthlyData.days_in_month || 31);
   const days = monthlyData.days || [];
   const rows = monthlyData.rows || [];
-  const hasRoleCol = secCode === 'fuse' || rows.some((op) => Boolean(op.special_role));
-  const baseCols = hasRoleCol ? 4 : 3;
-  const totalCols = baseCols + daysInMonth + SUMMARY_CODES.length;
+  const hasAnyRole = rows.some((op) => Boolean(op.special_role));
+  const totalCols = 3 + daysInMonth + SUMMARY_CODES.length;
 
   const ws = wb.addWorksheet(`Absensi ${secName}`.slice(0, 31), {
     pageSetup: {
@@ -59,7 +57,7 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
       fitToWidth: 1,
       fitToHeight: 0,
     },
-    views: [{ state: 'frozen', xSplit: baseCols, ySplit: 7 }],
+    views: [{ state: 'frozen', xSplit: 3, ySplit: 7 }],
   });
 
   const thinBorder = {
@@ -105,20 +103,14 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
   ws.mergeCells(6, 1, 7, 1);
   ws.mergeCells(6, 2, 7, 2);
   ws.mergeCells(6, 3, 7, 3);
-  if (hasRoleCol) {
-    ws.mergeCells(6, 4, 7, 4);
-  }
-  ws.mergeCells(6, baseCols + 1, 6, baseCols + daysInMonth);
-  ws.mergeCells(6, baseCols + 1 + daysInMonth, 6, totalCols);
+  ws.mergeCells(6, 4, 6, 3 + daysInMonth);
+  ws.mergeCells(6, 4 + daysInMonth, 6, totalCols);
 
   ws.getCell(6, 1).value = 'NO';
   ws.getCell(6, 2).value = 'NAMA';
   ws.getCell(6, 3).value = 'NIK';
-  if (hasRoleCol) {
-    ws.getCell(6, 4).value = 'TUGAS KHUSUS';
-  }
-  ws.getCell(6, baseCols + 1).value = `DATE (${monthLabel.toUpperCase()})`;
-  ws.getCell(6, baseCols + 1 + daysInMonth).value = 'REKAP';
+  ws.getCell(6, 4).value = `DATE (${monthLabel.toUpperCase()})`;
+  ws.getCell(6, 4 + daysInMonth).value = 'REKAP';
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dayObj = days[d - 1];
@@ -127,7 +119,7 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
       dayObj?.is_red_day !== undefined
         ? Boolean(dayObj.is_red_day)
         : Boolean((dayObj?.is_sunday && !isWorkdayOverride) || dayObj?.is_holiday);
-    const cell = ws.getCell(7, baseCols + d);
+    const cell = ws.getCell(7, 3 + d);
     cell.value = d;
     cell.fill = {
       type: 'pattern',
@@ -149,7 +141,7 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
   }
 
   SUMMARY_CODES.forEach((code, idx) => {
-    const c = ws.getCell(7, baseCols + 1 + daysInMonth + idx);
+    const c = ws.getCell(7, 4 + daysInMonth + idx);
     c.value = code;
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
     c.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -164,7 +156,7 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
     c6.alignment = { horizontal: 'center', vertical: 'middle' };
     c6.border = thinBorder;
   }
-  for (let col = 1; col <= baseCols; col++) {
+  for (const col of [1, 2, 3]) {
     ws.getCell(7, col).border = thinBorder;
   }
   ws.getRow(6).height = 20;
@@ -185,9 +177,30 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
     cNo.border = thinBorder;
 
     const cName = ws.getCell(curRow, 2);
-    cName.value = op.name;
+    if (op.special_role) {
+      const roleColor =
+        op.special_role === 'Trial Fuse'
+          ? 'FF4338CA'
+          : op.special_role === 'Set Interlining'
+            ? 'FF0369A1'
+            : 'FF475569';
+      cName.value = {
+        richText: [
+          {
+            text: `${op.name} `,
+            font: { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } },
+          },
+          {
+            text: `(${op.special_role})`,
+            font: { name: 'Calibri', size: 9, bold: true, color: { argb: roleColor } },
+          },
+        ],
+      };
+    } else {
+      cName.value = op.name;
+      cName.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    }
     cName.alignment = { horizontal: 'left', vertical: 'middle' };
-    cName.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
     cName.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
     cName.border = thinBorder;
 
@@ -198,28 +211,10 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
     cNik.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
     cNik.border = thinBorder;
 
-    if (hasRoleCol) {
-      const cRole = ws.getCell(curRow, 4);
-      const roleVal = op.special_role || '';
-      cRole.value = roleVal;
-      cRole.alignment = { horizontal: 'center', vertical: 'middle' };
-      cRole.border = thinBorder;
-      if (roleVal === 'Trial Fuse') {
-        cRole.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
-        cRole.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF4338CA' } };
-      } else if (roleVal === 'Set Interlining') {
-        cRole.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
-        cRole.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF0369A1' } };
-      } else {
-        cRole.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
-        cRole.font = { name: 'Calibri', size: 9, color: { argb: 'FF94A3B8' } };
-      }
-    }
-
     for (let d = 1; d <= daysInMonth; d++) {
       const code = op.records?.[String(d)] || '';
       const dayObj = days[d - 1];
-      const cell = ws.getCell(curRow, baseCols + d);
+      const cell = ws.getCell(curRow, 3 + d);
       const st = STATUS_STYLE[code];
       cell.value = st ? st.label : '';
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -241,7 +236,7 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
 
     SUMMARY_CODES.forEach((code, sIdx) => {
       const val = Number(op.totals?.[code] || 0);
-      const cell = ws.getCell(curRow, baseCols + 1 + daysInMonth + sIdx);
+      const cell = ws.getCell(curRow, 4 + daysInMonth + sIdx);
       cell.value = val > 0 ? val : 0;
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
       cell.font = {
@@ -258,19 +253,19 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
   });
 
   // Total Hadir Row
-  ws.mergeCells(curRow, 1, curRow, baseCols);
+  ws.mergeCells(curRow, 1, curRow, 3);
   const totLabel = ws.getCell(curRow, 1);
   totLabel.value = 'TOTAL HADIR PER HARI';
   totLabel.alignment = { horizontal: 'center', vertical: 'middle' };
   totLabel.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
   totLabel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
-  for (let col = 1; col <= baseCols; col++) {
+  for (const col of [1, 2, 3]) {
     ws.getCell(curRow, col).border = thinBorder;
   }
 
   for (let d = 1; d <= daysInMonth; d++) {
     const hCount = Number(monthlyData.daily_totals?.[d]?.H || 0);
-    const cell = ws.getCell(curRow, baseCols + d);
+    const cell = ws.getCell(curRow, 3 + d);
     cell.value = hCount > 0 ? hCount : '';
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF15803D' } };
@@ -280,7 +275,7 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
 
   SUMMARY_CODES.forEach((code, sIdx) => {
     const val = Number(monthlyData.overall_totals?.[code] || 0);
-    const cell = ws.getCell(curRow, baseCols + 1 + daysInMonth + sIdx);
+    const cell = ws.getCell(curRow, 4 + daysInMonth + sIdx);
     cell.value = val;
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF0F172A' } };
@@ -314,16 +309,13 @@ export async function exportMonthlyAttendanceExcel(monthlyData) {
 
   // Column Widths
   ws.getColumn(1).width = 5;
-  ws.getColumn(2).width = 24;
+  ws.getColumn(2).width = hasAnyRole ? 34 : 24;
   ws.getColumn(3).width = 14;
-  if (hasRoleCol) {
-    ws.getColumn(4).width = 16;
-  }
   for (let d = 1; d <= daysInMonth; d++) {
-    ws.getColumn(baseCols + d).width = 4.2;
+    ws.getColumn(3 + d).width = 4.2;
   }
   SUMMARY_CODES.forEach((_, idx) => {
-    ws.getColumn(baseCols + 1 + daysInMonth + idx).width = 5.2;
+    ws.getColumn(4 + daysInMonth + idx).width = 5.2;
   });
 
   const buffer = await wb.xlsx.writeBuffer();
