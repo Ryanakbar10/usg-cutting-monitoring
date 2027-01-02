@@ -25,14 +25,15 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import {
-  extractCutPlanRowsFromSheet,
   formatDateID,
   formatNumberID,
   getTodayISO,
+} from '../utils/formatters';
+import {
+  extractCutPlanRowsFromSheet,
   parseCutPlanWorkbook,
   parseWipTargetsWorkbook,
-} from '../utils/formatters';
-import { downloadStyledCutPlanTemplate } from '../utils/generateStyledExcel';
+} from '../utils/spreadsheetParsers';
 
 const WIP_MONTH_NAMES = [
   'Januari',
@@ -1243,7 +1244,10 @@ export default function PlanCutView({
             </div>
             <button
               type="button"
-              onClick={() => downloadStyledCutPlanTemplate()}
+              onClick={async () => {
+              const { downloadStyledCutPlanTemplate } = await import('../utils/generateStyledExcel');
+              await downloadStyledCutPlanTemplate();
+            }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               <Download className="h-3.5 w-3.5" />

@@ -16,8 +16,6 @@ import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatDateID, formatNumberID, getTodayISO } from '../utils/formatters';
-import { generateRunInCuttingPDF } from '../utils/generateRunInCuttingPDF';
-import { exportStyledProductionExcel } from '../utils/generateStyledExcel';
 import EditProductionLogModal from './EditProductionLogModal';
 
 function fmtCell(val) {
@@ -204,7 +202,10 @@ export default function ReportsView({
   const handleExportPDF = async (mode = 'download') => {
     setExportingPdf(true);
     try {
-      const freshData = reportData || (await fetchRunInCuttingReport());
+      const [freshData, { generateRunInCuttingPDF }] = await Promise.all([
+        reportData ? Promise.resolve(reportData) : fetchRunInCuttingReport(),
+        import('../utils/generateRunInCuttingPDF'),
+      ]);
       generateRunInCuttingPDF(freshData, {
         unitName,
         mode,
@@ -225,9 +226,10 @@ export default function ReportsView({
       if (filters.section_id) logParams.section_id = filters.section_id;
       if (filters.search) logParams.search = filters.search;
 
-      const [freshReport, allLogsRes] = await Promise.all([
+      const [freshReport, allLogsRes, { exportStyledProductionExcel }] = await Promise.all([
         reportData ? Promise.resolve(reportData) : fetchRunInCuttingReport(),
         api.get('/production-logs', { params: logParams }),
+        import('../utils/generateStyledExcel'),
       ]);
 
       const fileSuffix =

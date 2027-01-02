@@ -16,17 +16,7 @@ import {
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatMonthLang, useLanguage } from '../context/LanguageContext';
-import {
-  exportCombinedAttendanceExcel,
-  exportMonthlyAttendanceExcel,
-} from '../utils/exportAttendanceExcel';
 import { formatDateID, getTodayISO } from '../utils/formatters';
-import {
-  buildAttendancePdfBlobUrl,
-  buildCombinedAttendancePdfBlobUrl,
-  downloadAttendancePdf,
-  downloadCombinedAttendancePdf,
-} from '../utils/generateAttendancePDF';
 
 const ATTENDANCE_SECTION_CODES = [
   'preparation',
@@ -204,19 +194,37 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
     };
   }, [pdfPreview]);
 
-  const handleOpenPdfPreview = () => {
+  const handleOpenPdfPreview = async () => {
+    const pdfMod = await import('../utils/generateAttendancePDF');
     if (recapMode === 'combined') {
       if (!combinedData?.teams?.length) return;
       if (pdfPreview?.blobUrl) URL.revokeObjectURL(pdfPreview.blobUrl);
-      setPdfPreview(buildCombinedAttendancePdfBlobUrl(combinedData));
+      setPdfPreview(pdfMod.buildCombinedAttendancePdfBlobUrl(combinedData));
       return;
     }
     if (!monthlyData) return;
     if (pdfPreview?.blobUrl) {
       URL.revokeObjectURL(pdfPreview.blobUrl);
     }
-    const built = buildAttendancePdfBlobUrl(monthlyData);
-    setPdfPreview(built);
+    setPdfPreview(pdfMod.buildAttendancePdfBlobUrl(monthlyData));
+  };
+
+  const handleDownloadPdf = async () => {
+    const pdfMod = await import('../utils/generateAttendancePDF');
+    if (isCombined) {
+      pdfMod.downloadCombinedAttendancePdf(combinedData);
+    } else {
+      pdfMod.downloadAttendancePdf(monthlyData);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    const excelMod = await import('../utils/exportAttendanceExcel');
+    if (isCombined) {
+      await excelMod.exportCombinedAttendanceExcel(combinedData);
+    } else {
+      await excelMod.exportMonthlyAttendanceExcel(monthlyData);
+    }
   };
 
   const handleClosePdfPreview = () => {
@@ -442,11 +450,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           <button
             type="button"
             disabled={!canExport}
-            onClick={() =>
-              isCombined
-                ? downloadCombinedAttendancePdf(combinedData)
-                : downloadAttendancePdf(monthlyData)
-            }
+            onClick={handleDownloadPdf}
             className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileText className="h-3.5 w-3.5" />
@@ -456,11 +460,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
           <button
             type="button"
             disabled={!canExport}
-            onClick={() =>
-              isCombined
-                ? exportCombinedAttendanceExcel(combinedData)
-                : exportMonthlyAttendanceExcel(monthlyData)
-            }
+            onClick={handleExportExcel}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -972,11 +972,7 @@ export default function AttendanceRecapView({ sections = [], onOpenDateInAttenda
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      isCombined
-                        ? downloadCombinedAttendancePdf(combinedData)
-                        : downloadAttendancePdf(monthlyData)
-                    }
+                    onClick={handleDownloadPdf}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700"
                   >
                     <Download className="h-3.5 w-3.5" />

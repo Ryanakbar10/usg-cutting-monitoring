@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
 import {
   Calendar,
   CalendarDays,
@@ -29,7 +28,6 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { formatDateLang, formatMonthLang, useLanguage } from '../context/LanguageContext';
-import { exportMonthlyAttendanceExcel } from '../utils/exportAttendanceExcel';
 import { formatDateID, getTodayISO } from '../utils/formatters';
 import AttendanceChartCard from './AttendanceChartCard';
 
@@ -596,6 +594,7 @@ export default function AttendanceView({
     setMsg('');
     setErr('');
     try {
+      const XLSX = await import('xlsx');
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
       const sheet = wb.Sheets[wb.SheetNames[0]];

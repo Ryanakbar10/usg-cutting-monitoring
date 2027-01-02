@@ -19,7 +19,6 @@ import { useConfirm } from '../context/ConfirmContext';
 import {
   downloadSectionTemplate,
   formatNumberID,
-  parseSpreadsheetFile,
 } from '../utils/formatters';
 import EditProductionLogModal from './EditProductionLogModal';
 import LoginAccessPanel from './LoginAccessPanel';
@@ -348,6 +347,7 @@ export default function UploadInputView({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      const { parseSpreadsheetFile } = await import('../utils/spreadsheetParsers');
       const parsed = await parseSpreadsheetFile(file);
       if (!parsed.length) {
         setErrorMsg('File tidak berisi baris valid (pastikan ada kolom qty_actual / qty).');

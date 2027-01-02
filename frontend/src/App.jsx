@@ -1,21 +1,38 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Clock, Maximize2, Menu, Minimize2, Moon, Sun, User as UserIcon, X } from 'lucide-react';
 import api from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ConfirmProvider, useConfirm } from './context/ConfirmContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
-import AttendanceRecapView from './components/AttendanceRecapView';
-import AttendanceView from './components/AttendanceView';
 import DashboardView from './components/DashboardView';
-import LoginModal from './components/LoginModal';
-import PlanCutView from './components/PlanCutView';
-import ReportsView from './components/ReportsView';
-import SectionDetailModal from './components/SectionDetailModal';
-import SettingsView from './components/SettingsView';
 import Sidebar from './components/Sidebar';
-import SkillMatrixView from './components/SkillMatrixView';
-import UploadInputView from './components/UploadInputView';
 import { getTodayISO } from './utils/formatters';
+
+const AttendanceRecapView = lazy(() => import('./components/AttendanceRecapView'));
+const AttendanceView = lazy(() => import('./components/AttendanceView'));
+const LoginModal = lazy(() => import('./components/LoginModal'));
+const PlanCutView = lazy(() => import('./components/PlanCutView'));
+const ReportsView = lazy(() => import('./components/ReportsView'));
+const SectionDetailModal = lazy(() => import('./components/SectionDetailModal'));
+const SettingsView = lazy(() => import('./components/SettingsView'));
+const SkillMatrixView = lazy(() => import('./components/SkillMatrixView'));
+const UploadInputView = lazy(() => import('./components/UploadInputView'));
+
+function ViewFallback() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="usg-shimmer h-24 rounded-2xl border border-slate-200/70 shadow-xs"
+          />
+        ))}
+      </div>
+      <div className="usg-shimmer h-64 rounded-2xl border border-slate-200/70 shadow-xs" />
+    </div>
+  );
+}
 
 function AppShell() {
   const { user, idleLoggedOut, idleLoggedOutMin, clearIdleNotice } = useAuth();
@@ -540,6 +557,7 @@ function AppShell() {
           key={activeTab}
           className={isTvActive ? 'usg-fade-up flex min-h-0 flex-1 flex-col' : 'usg-fade-up'}
         >
+        <Suspense fallback={<ViewFallback />}>
         {activeTab === 'dashboard' && (
           <div className={isTvActive ? 'flex min-h-0 flex-1 flex-col' : ''}>
             <DashboardView
@@ -677,32 +695,41 @@ function AppShell() {
             }}
           />
         )}
+        </Suspense>
         </div>
       </main>
 
-      <SectionDetailModal
-        sectionCard={detailSectionCard}
-        selectedDate={selectedDate}
-        range={range}
-        onClose={() => setDetailSectionCard(null)}
-        onGoToUpload={handleGoToUploadFromDetail}
-        onGoToReports={handleGoToReportsFromDetail}
-        onDataMutated={fetchDashboard}
-      />
+      {detailSectionCard && (
+        <Suspense fallback={null}>
+          <SectionDetailModal
+            sectionCard={detailSectionCard}
+            selectedDate={selectedDate}
+            range={range}
+            onClose={() => setDetailSectionCard(null)}
+            onGoToUpload={handleGoToUploadFromDetail}
+            onGoToReports={handleGoToReportsFromDetail}
+            onDataMutated={fetchDashboard}
+          />
+        </Suspense>
+      )}
 
-      <LoginModal
-        open={loginOpen}
-        onClose={() => setLoginOpen(false)}
-        onSuccess={(loggedUser) => {
-          if (loggedUser?.role === 'leader' || loggedUser?.role === 'ppic') {
-            setActiveTab('upload');
-          } else if (loggedUser?.role === 'attendance_leader') {
-            setActiveTab('attendance');
-          } else if (loggedUser?.role === 'admin' || loggedUser?.role === 'manager') {
-            setActiveTab('dashboard');
-          }
-        }}
-      />
+      {loginOpen && (
+        <Suspense fallback={null}>
+          <LoginModal
+            open={loginOpen}
+            onClose={() => setLoginOpen(false)}
+            onSuccess={(loggedUser) => {
+              if (loggedUser?.role === 'leader' || loggedUser?.role === 'ppic') {
+                setActiveTab('upload');
+              } else if (loggedUser?.role === 'attendance_leader') {
+                setActiveTab('attendance');
+              } else if (loggedUser?.role === 'admin' || loggedUser?.role === 'manager') {
+                setActiveTab('dashboard');
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

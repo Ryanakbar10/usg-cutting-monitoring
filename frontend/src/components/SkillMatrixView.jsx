@@ -25,11 +25,6 @@ import {
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { exportSkillMatrixExcel } from '../utils/exportSkillMatrixExcel';
-import {
-  buildSkillMatrixPdfBlobUrl,
-  downloadSkillMatrixPdf,
-} from '../utils/generateSkillMatrixPDF';
 
 // Only operator sections from Spreading through Spesial Proses (no Preparation, no Indirect Staff)
 const SKILL_MATRIX_SECTION_CODES = [
@@ -549,10 +544,23 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
     [activeSection, matrixData?.leader_name, liveModel]
   );
 
-  const handleOpenPdfPreview = () => {
+  const handleOpenPdfPreview = async () => {
     if (!liveModel.rows.length) return;
+    const { buildSkillMatrixPdfBlobUrl } = await import('../utils/generateSkillMatrixPDF');
     if (pdfPreview?.blobUrl) URL.revokeObjectURL(pdfPreview.blobUrl);
     setPdfPreview(buildSkillMatrixPdfBlobUrl(exportPayload, filterNote));
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!liveModel.rows.length) return;
+    const { downloadSkillMatrixPdf } = await import('../utils/generateSkillMatrixPDF');
+    downloadSkillMatrixPdf(exportPayload, filterNote);
+  };
+
+  const handleExportExcel = async () => {
+    if (!liveModel.rows.length) return;
+    const { exportSkillMatrixExcel } = await import('../utils/exportSkillMatrixExcel');
+    await exportSkillMatrixExcel(exportPayload, filterNote);
   };
 
   const handleClosePdfPreview = () => {
@@ -831,7 +839,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           <button
             type="button"
             disabled={!liveModel.rows.length}
-            onClick={() => downloadSkillMatrixPdf(exportPayload, filterNote)}
+            onClick={handleDownloadPdf}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
           >
             <FileText className="h-3.5 w-3.5" />
@@ -841,7 +849,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
           <button
             type="button"
             disabled={!liveModel.rows.length}
-            onClick={() => exportSkillMatrixExcel(exportPayload, filterNote)}
+            onClick={handleExportExcel}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -1390,7 +1398,7 @@ export default function SkillMatrixView({ sections = [], onOpenLogin, onDirtyCha
                   </button>
                   <button
                     type="button"
-                    onClick={() => downloadSkillMatrixPdf(exportPayload, filterNote)}
+                    onClick={handleDownloadPdf}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700"
                   >
                     <Download className="h-3.5 w-3.5" />
