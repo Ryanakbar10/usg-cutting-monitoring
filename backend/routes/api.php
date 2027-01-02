@@ -12,13 +12,26 @@ use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\SkillMatrixController;
 use App\Http\Controllers\Api\TargetController;
 use App\Http\Controllers\Api\UserController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
-// One-time safe database setup endpoint for serverless deploy (idempotent & timeout-resilient)
-Route::get('/setup', function () {
+// Protected database setup/migration endpoint (Admin Bearer token OR optional SETUP_SECRET header only)
+Route::get('/setup', function (Request $request) {
+    $setupSecret = (string) env('SETUP_SECRET', '');
+    $providedSecret = (string) $request->header('X-Setup-Secret', '');
+    $hasValidSecret = $setupSecret !== '' && hash_equals($setupSecret, $providedSecret);
+    $authUser = $request->user('sanctum');
+    $isAdminUser = $authUser && $authUser->isAdmin();
+
+    if (! $isAdminUser && ! $hasValidSecret) {
+        return response()->json([
+            'message' => 'Endpoint setup dilindungi. Hanya Admin Sistem yang dapat mengaksesnya.',
+        ], 403);
+    }
+
     try {
         // Recover cleanly if a previous serverless invocation timed out right after CREATE TABLE
         if (Schema::hasTable('migrations')) {
@@ -35,6 +48,7 @@ Route::get('/setup', function () {
                 'operator_attendances' => '2026_12_23_000017_create_operator_attendances_table',
                 'holidays' => '2026_12_28_000019_create_holidays_table',
                 'operator_skills' => '2026_12_31_000021_create_operator_skills_table',
+                'login_attempts' => '2027_01_02_000022_create_login_attempts_table',
             ];
             foreach ($tableToMigration as $table => $migration) {
                 if (Schema::hasTable($table) && DB::table('migrations')->where('migration', $migration)->doesntExist()) {
