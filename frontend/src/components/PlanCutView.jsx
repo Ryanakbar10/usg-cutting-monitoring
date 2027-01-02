@@ -24,6 +24,7 @@ import {
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { formatDateLang, useLanguage } from '../context/LanguageContext';
 import {
   formatDateID,
   formatNumberID,
@@ -83,6 +84,7 @@ export default function PlanCutView({
 }) {
   const { user, canManagePlanning } = useAuth();
   const { confirm } = useConfirm();
+  const { lang, L } = useLanguage();
   const [subTab, setSubTab] = useState('plancut'); // 'plancut' | 'wip_targets'
   const [planViewDate, setPlanViewDate] = useState(selectedDate);
   const [planDatesHistory, setPlanDatesHistory] = useState([]);
@@ -584,8 +586,8 @@ export default function PlanCutView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {[
-            { id: 'plancut', label: 'Plan Cut Harian', icon: ClipboardList },
-            { id: 'wip_targets', label: 'Target Harian (WIP)', icon: Target },
+            { id: 'plancut', label: L('Plan Cut Harian', 'Daily Plan Cut'), icon: ClipboardList },
+            { id: 'wip_targets', label: L('Target Harian (WIP)', 'Daily Targets (WIP)'), icon: Target },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -650,7 +652,7 @@ export default function PlanCutView({
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                    Upload Excel Target WIP (1 Bulan)
+                    {L('Upload Excel Target WIP (1 Bulan)', 'Upload Monthly WIP Targets Excel')}
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
                     Sheet <strong>SUMMARRY_</strong> (.ods / .xlsx)
@@ -726,7 +728,7 @@ export default function PlanCutView({
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Target Harian — {formatDateID(wipEditDate)}
+                  {L('Target Harian', 'Daily Targets')} — {formatDateLang(wipEditDate, lang)}
                 </h3>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -751,7 +753,7 @@ export default function PlanCutView({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Copy className="h-3.5 w-3.5" />
-                      Salin Hari Sebelumnya
+                      {L('Salin Hari Sebelumnya', 'Copy Previous Day')}
                     </button>
                     <button
                       type="button"
@@ -760,7 +762,7 @@ export default function PlanCutView({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                     >
                       <Save className="h-3.5 w-3.5" />
-                      Simpan Target
+                      {L('Simpan Target', 'Save Targets')}
                     </button>
                   </>
                 )}

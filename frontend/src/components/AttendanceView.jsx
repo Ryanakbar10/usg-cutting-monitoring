@@ -1201,11 +1201,11 @@ export default function AttendanceView({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Daftar Absensi Operator — {activeSection?.name || ''}
+                  {L('Daftar Absensi Operator', 'Operator Attendance List')} — {activeSection?.name || ''}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Leader: <strong>{dailyData?.leader_name || '-'}</strong> • Tanggal:{' '}
-                  <strong>{formatDateID(selectedDate)}</strong>
+                  Leader: <strong>{dailyData?.leader_name || '-'}</strong> • {L('Tanggal:', 'Date:')}{' '}
+                  <strong>{formatDateLang(selectedDate, lang)}</strong>
                 </p>
               </div>
               {canEditActive && (dailyData?.rows?.length || 0) === 0 && (
@@ -1215,24 +1215,24 @@ export default function AttendanceView({
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5BE0] px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
-                  Tambah Daftar Operator
+                  {L('Tambah Daftar Operator', 'Add Operators')}
                 </button>
               )}
             </div>
 
             {loadingDaily ? (
               <p className="px-5 py-10 text-center text-xs text-slate-400">
-                Memuat daftar absensi operator...
+                {L('Memuat daftar absensi operator...', 'Loading operator attendance list...')}
               </p>
             ) : !dailyData?.rows?.length ? (
               <div className="px-5 py-10 text-center">
                 <Users className="mx-auto h-9 w-9 text-slate-300" />
                 <p className="mt-2 text-xs font-semibold text-slate-600">
-                  Belum ada operator di {activeSection?.name}.
+                  {L(`Belum ada operator di ${activeSection?.name}.`, `No operators registered in ${activeSection?.name}.`)}
                 </p>
                 {canEditActive && (
                   <p className="mt-1 text-[11px] text-slate-400">
-                    Tambahkan melalui tab Daftar Operator.
+                    {L('Tambahkan melalui tab Daftar Operator.', 'Add operators in the Operator List tab.')}
                   </p>
                 )}
               </div>
@@ -1242,9 +1242,11 @@ export default function AttendanceView({
                   <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
                     <tr>
                       <th className="w-12 px-4 py-3 text-center">No</th>
-                      <th className="min-w-[180px] px-4 py-3">Nama Operator &amp; NIK</th>
-                      <th className="px-4 py-3">Status Kehadiran</th>
-                      <th className="w-52 px-4 py-3">Catatan (Opsional)</th>
+                      <th className="min-w-[180px] px-4 py-3">
+                        {L('Nama Operator & NIK', 'Operator Name & ID')}
+                      </th>
+                      <th className="px-4 py-3">{L('Status Kehadiran', 'Attendance Status')}</th>
+                      <th className="w-52 px-4 py-3">{L('Catatan (Opsional)', 'Notes (Optional)')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1297,7 +1299,7 @@ export default function AttendanceView({
                                     {opt.code === 'H' ? (
                                       <span className="inline-flex items-center gap-1">
                                         <Check className="h-3.5 w-3.5" />
-                                        Hadir
+                                        {L('Hadir', 'Present')}
                                       </span>
                                     ) : (
                                       opt.short
@@ -1313,7 +1315,7 @@ export default function AttendanceView({
                               disabled={!canEditActive}
                               value={draft.notes}
                               onChange={(e) => handleNoteChange(row.operator_id, e.target.value)}
-                              placeholder={canEditActive ? 'Keterangan...' : '-'}
+                              placeholder={canEditActive ? L('Keterangan...', 'Notes...') : '-'}
                               className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 text-xs outline-none focus:border-blue-500 focus:bg-white disabled:border-transparent disabled:bg-transparent"
                             />
                           </td>
@@ -1328,7 +1330,7 @@ export default function AttendanceView({
             {/* Official Legend Footer */}
             <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3">
               <p className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                Keterangan Kode Absensi:
+                {L('Keterangan Kode Absensi:', 'Attendance Code Legend:')}
               </p>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
                 {STATUS_OPTIONS.map((opt) => (
@@ -1360,7 +1362,7 @@ export default function AttendanceView({
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <span className="min-w-[130px] px-2 text-center text-xs font-bold text-slate-800">
-                  {formatMonthLabel(selectedMonth)}
+                  {formatMonthLang(selectedMonth, lang)}
                 </span>
                 <button
                   type="button"
@@ -1374,7 +1376,7 @@ export default function AttendanceView({
               {!isAttendanceLeader && (
                 <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-0.5">
                   {[
-                    { key: 'all', label: 'Semua Tim' },
+                    { key: 'all', label: L('Semua Tim', 'All Teams') },
                     { key: 'direct', label: 'Direct Staff' },
                     { key: 'indirect', label: 'Indirect Staff' },
                   ].map((sc) => (
@@ -1397,8 +1399,8 @@ export default function AttendanceView({
 
             <div className="inline-flex self-start rounded-xl bg-slate-100 p-0.5 lg:self-auto">
               {[
-                { key: 'count', label: 'Jumlah (Org)' },
-                { key: 'percent', label: 'Persentase (%)' },
+                { key: 'count', label: L('Jumlah (Org)', 'Headcount (Pax)') },
+                { key: 'percent', label: L('Persentase (%)', 'Percentage (%)') },
               ].map((u) => (
                 <button
                   key={u.key}
@@ -1419,45 +1421,61 @@ export default function AttendanceView({
           {/* 4 KPI Strip */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-slate-500">Total Manpower Aktif</p>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {L('Total Manpower Aktif', 'Total Active Manpower')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-slate-900">
                 {analyticsData?.kpi?.total_mp ?? 0}{' '}
-                <span className="text-xs font-semibold text-slate-400">Org</span>
+                <span className="text-xs font-semibold text-slate-400">{L('Org', 'Pax')}</span>
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">
-                {analyticsData?.kpi?.recorded_days ?? 0} hari tercatat bulan ini
+                {analyticsData?.kpi?.recorded_days ?? 0}{' '}
+                {L('hari tercatat bulan ini', 'days recorded this month')}
               </p>
             </div>
 
             <div className="rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-emerald-700">Rata-rata Present / Total MP</p>
+              <p className="text-[11px] font-semibold text-emerald-700">
+                {L('Rata-rata Present / Total MP', 'Avg. Present / Total MP')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-emerald-600">
                 {analyticsData?.kpi?.avg_present_pct ?? 0}%
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">
-                Rata-rata {analyticsData?.kpi?.avg_present ?? 0} org hadir / hari
+                {L('Rata-rata', 'Avg.')} {analyticsData?.kpi?.avg_present ?? 0}{' '}
+                {L('org hadir / hari', 'pax present / day')}
               </p>
             </div>
 
             <div className="rounded-2xl border border-rose-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-rose-700">Rata-rata Total Absensi</p>
+              <p className="text-[11px] font-semibold text-rose-700">
+                {L('Rata-rata Total Absensi', 'Avg. Total Absence')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-rose-600">
                 {analyticsData?.kpi?.avg_total_absent ?? 0}{' '}
-                <span className="text-xs font-semibold text-rose-400">Org/hr</span>
+                <span className="text-xs font-semibold text-rose-400">
+                  {L('Org/hr', 'Pax/day')}
+                </span>
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">
-                {analyticsData?.kpi?.avg_total_absent_pct ?? 0}% dari Total MP (semua kode)
+                {analyticsData?.kpi?.avg_total_absent_pct ?? 0}%{' '}
+                {L('dari Total MP (semua kode)', 'of Total MP (all codes)')}
               </p>
             </div>
 
             <div className="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-xs">
-              <p className="text-[11px] font-semibold text-amber-700">Absen − (H2 + SL)</p>
+              <p className="text-[11px] font-semibold text-amber-700">
+                {L('Absen − (H2 + SL)', 'Absent − (H2 + SL)')}
+              </p>
               <p className="mt-1 text-2xl font-extrabold text-amber-600">
                 {analyticsData?.kpi?.avg_controlled_absent ?? 0}{' '}
-                <span className="text-xs font-semibold text-amber-400">Org/hr</span>
+                <span className="text-xs font-semibold text-amber-400">
+                  {L('Org/hr', 'Pax/day')}
+                </span>
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">
-                {analyticsData?.kpi?.avg_controlled_absent_pct ?? 0}% (tanpa Melahirkan &amp; Sakit Lama)
+                {analyticsData?.kpi?.avg_controlled_absent_pct ?? 0}%{' '}
+                {L('(tanpa Melahirkan & Sakit Lama)', '(excl. Maternity & Long Sick)')}
               </p>
             </div>
           </div>
@@ -1535,7 +1553,7 @@ export default function AttendanceView({
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     <UserPlus className="h-4 w-4 text-blue-600" />
-                    Tambah Operator — {activeSection?.name || ''}
+                    {L('Tambah Operator', 'Add Operator')} — {activeSection?.name || ''}
                   </h3>
                 </div>
 
@@ -1701,10 +1719,10 @@ export default function AttendanceView({
                         </th>
                       )}
                       <th className="w-14 px-4 py-2.5 text-center">No</th>
-                      <th className="px-4 py-2.5">Nama Operator</th>
+                      <th className="px-4 py-2.5">{L('Nama Operator', 'Operator Name')}</th>
                       <th className="w-40 px-4 py-2.5">NIK</th>
                       {canEditActive && !selectMode && (
-                        <th className="w-36 px-4 py-2.5 text-center">Aksi</th>
+                        <th className="w-36 px-4 py-2.5 text-center">{L('Aksi', 'Action')}</th>
                       )}
                     </tr>
                   </thead>

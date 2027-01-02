@@ -1207,24 +1207,26 @@ export default function SettingsView({
               <table className="w-full min-w-[720px] text-left text-xs">
                 <thead className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold text-slate-500">
                   <tr>
-                    <th className="px-4 py-2.5">Waktu (WIB)</th>
-                    <th className="px-4 py-2.5">Kategori</th>
-                    <th className="px-4 py-2.5">Petugas</th>
-                    <th className="px-4 py-2.5">Aktivitas</th>
-                    <th className="px-4 py-2.5">Rincian</th>
+                    <th className="px-4 py-2.5">{L('Waktu (WIB)', 'Time (WIB)')}</th>
+                    <th className="px-4 py-2.5">{L('Kategori', 'Category')}</th>
+                    <th className="px-4 py-2.5">{L('Petugas', 'User')}</th>
+                    <th className="px-4 py-2.5">{L('Aktivitas', 'Activity')}</th>
+                    <th className="px-4 py-2.5">{L('Rincian', 'Details')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loadingActivity ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-slate-400">
-                        Memuat riwayat aktivitas...
+                        {L('Memuat riwayat aktivitas...', 'Loading activity history...')}
                       </td>
                     </tr>
                   ) : paginatedEvents.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-slate-400">
-                        Belum ada aktivitas tercatat untuk {activityDate ? `tanggal ${activityDate}` : 'kategori ini'}.
+                        {activityDate
+                          ? L(`Belum ada aktivitas tercatat untuk tanggal ${activityDate}.`, `No activity recorded for ${activityDate}.`)
+                          : L('Belum ada aktivitas tercatat untuk kategori ini.', 'No activity recorded for this category.')}
                       </td>
                     </tr>
                   ) : (
@@ -1263,11 +1265,12 @@ export default function SettingsView({
             {filteredEvents.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
                 <span>
-                  Menampilkan{' '}
+                  {L('Menampilkan', 'Showing')}{' '}
                   <strong className="text-slate-700">
                     {activityStartIdx + 1}–{Math.min(activityStartIdx + ACTIVITY_PER_PAGE, filteredEvents.length)}
                   </strong>{' '}
-                  dari <strong className="text-slate-700">{filteredEvents.length}</strong> aktivitas
+                  {L('dari', 'of')} <strong className="text-slate-700">{filteredEvents.length}</strong>{' '}
+                  {L('aktivitas', 'activities')}
                 </span>
 
                 {totalActivityPages > 1 && (
@@ -1279,10 +1282,10 @@ export default function SettingsView({
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
-                      Sebelumnya
+                      {L('Sebelumnya', 'Prev')}
                     </button>
                     <span className="px-2 text-[11px] font-bold text-slate-700">
-                      Hal {safeActivityPage} / {totalActivityPages}
+                      {L('Hal', 'Page')} {safeActivityPage} / {totalActivityPages}
                     </span>
                     <button
                       type="button"
@@ -1290,7 +1293,7 @@ export default function SettingsView({
                       onClick={() => setActivityPage((p) => Math.min(totalActivityPages, p + 1))}
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      Berikutnya
+                      {L('Berikutnya', 'Next')}
                       <ChevronRight className="h-3.5 w-3.5" />
                     </button>
                   </div>

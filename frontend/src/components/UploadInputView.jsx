@@ -16,6 +16,7 @@ import {
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   downloadSectionTemplate,
   formatNumberID,
@@ -39,6 +40,7 @@ export default function UploadInputView({
 }) {
   const { user, isAdmin, canManageSection } = useAuth();
   const { confirm } = useConfirm();
+  const { L } = useLanguage();
   const [mode, setMode] = useState('manual'); // 'upload' | 'manual'
   const [sectionId, setSectionId] = useState('');
   const [prodDate, setProdDate] = useState(selectedDate);
@@ -561,7 +563,7 @@ export default function UploadInputView({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-              Pilih Section Produksi
+              {L('Pilih Section Produksi', 'Select Production Section')}
             </p>
           </div>
 
@@ -655,7 +657,9 @@ export default function UploadInputView({
                     }`}
                   >
                     <PlusCircle className="h-3.5 w-3.5" />
-                    {usesSpreadingRef ? 'Input dari Spreading' : 'Input dari Plan Cut'}
+                    {usesSpreadingRef
+                      ? L('Input dari Spreading', 'Input from Spreading')
+                      : L('Input dari Plan Cut', 'Input from Plan Cut')}
                   </button>
                   <button
                     type="button"
