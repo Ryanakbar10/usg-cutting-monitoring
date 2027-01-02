@@ -107,11 +107,11 @@ export default function DashboardView({
 
   if (loading && !data) {
     return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         {Array.from({ length: 8 }).map((_, i) => (
           <div
             key={i}
-            className="usg-shimmer h-36 rounded-2xl border border-slate-200/70 p-5 shadow-xs"
+            className="usg-shimmer h-28 rounded-2xl border border-slate-200/70 p-3.5 shadow-xs sm:h-36 sm:p-5"
           />
         ))}
       </div>
@@ -125,10 +125,10 @@ export default function DashboardView({
 
   return (
     <div className={tvMode ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-5'}>
-      {/* 8 KPI Section Cards (Responsive: 1 col mobile, 2 cols tablet, 4 cols desktop/TV) */}
+      {/* KPI Section Cards (Responsive: 2 cols mobile/tablet, 4 cols desktop/TV) */}
       <div
-        className={`grid shrink-0 grid-cols-1 sm:grid-cols-2 ${
-          tvMode ? 'gap-2.5 lg:grid-cols-4' : 'gap-3.5 sm:gap-4 xl:grid-cols-4'
+        className={`grid shrink-0 grid-cols-2 ${
+          tvMode ? 'gap-2.5 lg:grid-cols-4' : 'gap-2.5 sm:gap-4 xl:grid-cols-4'
         }`}
       >
         {cards.map((card, cardIdx) => {
@@ -142,7 +142,7 @@ export default function DashboardView({
               title={L(`Klik untuk melihat detail produksi ${card.name}`, `Click to view ${card.name} production details`)}
               style={{ '--stagger': cardIdx }}
               className={`usg-card-in group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-slate-300/90 hover:shadow-lg ${
-                tvMode ? 'p-3 pl-4' : 'p-4 pl-5'
+                tvMode ? 'p-3 pl-4' : 'p-3 pl-3.5 sm:p-4 sm:pl-5'
               }`}
             >
               {/* Subtle ambient section color glow in top-right corner */}
@@ -158,10 +158,10 @@ export default function DashboardView({
               />
 
               {/* Top row: Icon + Name + Value */}
-              <div className="relative z-10 flex items-start gap-2.5">
+              <div className="relative z-10 flex items-start gap-2 sm:gap-2.5">
                 <div
-                  className={`flex shrink-0 items-center justify-center rounded-xl shadow-xs transition-transform duration-200 group-hover:scale-110 ${
-                    tvMode ? 'h-8 w-8' : 'h-9 w-9 sm:h-10 sm:w-10'
+                  className={`flex shrink-0 items-center justify-center rounded-lg shadow-xs transition-transform duration-200 group-hover:scale-110 sm:rounded-xl ${
+                    tvMode ? 'h-8 w-8' : 'h-8 w-8 sm:h-10 sm:w-10'
                   }`}
                   style={{
                     backgroundColor: `${card.color}18`,
@@ -172,31 +172,39 @@ export default function DashboardView({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <p className="truncate text-[13px] font-bold text-slate-700">{card.name}</p>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-semibold text-slate-500 transition group-hover:bg-blue-50 group-hover:text-blue-700">
+                    <p className="truncate text-xs font-bold text-slate-700 sm:text-[13px]">
+                      {card.name}
+                    </p>
+                    <span className="hidden shrink-0 items-center gap-0.5 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-semibold text-slate-500 transition group-hover:bg-blue-50 group-hover:text-blue-700 sm:inline-flex">
                       <Eye className="h-2.5 w-2.5" />
                       Detail
                     </span>
                   </div>
-                  <div className="mt-0.5 flex items-baseline gap-1.5">
+                  <div className="mt-0.5 flex items-baseline gap-1 sm:gap-1.5">
                     <span
                       className={`font-extrabold tracking-tight tabular-nums text-slate-900 ${
-                        tvMode ? 'text-xl xl:text-2xl' : 'text-xl sm:text-2xl'
+                        tvMode ? 'text-xl xl:text-2xl' : 'text-lg sm:text-2xl'
                       }`}
                     >
                       {formatNumberID(card.actual)}
                     </span>
-                    <span className="text-xs font-semibold text-slate-500">{card.unit}</span>
+                    <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
+                      {card.unit}
+                    </span>
                   </div>
                 </div>
               </div>
 
               {/* Bottom row: Delta from Target + Mini Sparkline */}
-              <div className={`relative z-10 flex items-end justify-between gap-2 ${tvMode ? 'mt-1.5' : 'mt-3'}`}>
+              <div
+                className={`relative z-10 flex items-end justify-between gap-2 ${
+                  tvMode ? 'mt-1.5' : 'mt-2 sm:mt-3'
+                }`}
+              >
                 {card.target > 0 ? (
                   <div
-                    className={`inline-flex items-center gap-0.5 rounded-lg px-2 py-0.5 font-bold ${
-                      tvMode ? 'text-[10px]' : 'text-[11px]'
+                    className={`inline-flex max-w-full items-center gap-0.5 rounded-lg px-1.5 py-0.5 font-bold sm:px-2 ${
+                      tvMode ? 'text-[10px]' : 'text-[10px] sm:text-[11px]'
                     } ${
                       isPositive
                         ? 'bg-emerald-50 text-emerald-700'
@@ -204,23 +212,32 @@ export default function DashboardView({
                     }`}
                   >
                     {isPositive ? (
-                      <ArrowUpRight className="h-3 w-3" />
+                      <ArrowUpRight className="h-3 w-3 shrink-0" />
                     ) : (
-                      <ArrowDownRight className="h-3 w-3" />
+                      <ArrowDownRight className="h-3 w-3 shrink-0" />
                     )}
-                    <span>
-                      {formatPercentID(card.delta_pct, true)} {L('dari target', 'vs target')}
+                    <span className="truncate">
+                      {formatPercentID(card.delta_pct, true)}
+                      <span className="hidden sm:inline"> {L('dari target', 'vs target')}</span>
                     </span>
                   </div>
                 ) : (
-                  <span className={`font-medium text-slate-400 ${tvMode ? 'text-[11px]' : 'text-xs'}`}>
+                  <span
+                    className={`truncate font-medium text-slate-400 ${
+                      tvMode ? 'text-[11px]' : 'text-[11px] sm:text-xs'
+                    }`}
+                  >
                     {card.actual > 0
                       ? L('Target belum diatur', 'Target not set')
                       : L('Belum ada data', 'No data yet')}
                   </span>
                 )}
 
-                <div className={`shrink-0 ${tvMode ? 'h-7 w-20' : 'h-10 w-20 sm:w-24'}`}>
+                <div
+                  className={`shrink-0 ${
+                    tvMode ? 'block h-7 w-20' : 'hidden h-10 w-20 sm:block sm:w-24'
+                  }`}
+                >
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={card.sparkline || []}
